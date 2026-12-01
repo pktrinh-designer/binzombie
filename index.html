@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BINZOMBIE // Endless Survival Co-op</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Damage & Low HP Vignette -->
+    <div id="damage-vignette"></div>
+
+    <!-- HUD Layer (Visible while playing) -->
+    <div id="hud" class="hidden">
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <div class="hud-card wave-card">
+          <div class="wave-header">
+            <span class="badge-live">ENDLESS</span>
+            <span id="wave-label">ĐỢT 1</span>
+            <span id="wave-threat" class="threat-tag">CẤP ĐỘ: BÌNH THƯỜNG</span>
+          </div>
+          <div class="wave-progress-track">
+            <div id="wave-progress-fill"></div>
+          </div>
+          <div class="wave-sub">
+            <span id="enemies-left">Còn lại: 0</span>
+            <span id="kills-total">Tiêu diệt: 0</span>
+          </div>
+          <div id="adaptive-row" class="adaptive-row hidden"></div>
+        </div>
+
+        <!-- Boss Health Bar -->
+        <div id="boss-hud" class="hud-card boss-card hidden">
+          <div class="boss-header">
+            <span id="boss-name">APEX MUTANT</span>
+            <span id="boss-hp-text">0 / 0</span>
+          </div>
+          <div class="boss-hp-track">
+            <div id="boss-hp-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="hud-card score-card">
+            <div class="score-row">
+              <span class="label">ĐIỂM SỐ</span>
+              <span id="score-value">0</span>
+            </div>
+            <div class="combo-row">
+              <span id="combo-badge" class="combo-badge">x1.0</span>
+              <div class="combo-track">
+                <div id="combo-fill"></div>
+              </div>
+            </div>
+            <div class="coins-row">
+              <span>🪙 Vàng: <strong id="coins-value">0</strong></span>
+              <span>🤝 Đồng minh: <strong id="allies-value">0</strong></span>
+            </div>
+            <div class="highscore-row">Kỷ lục: <span id="highscore-value">0</span></div>
+          </div>
+
+          <div class="radar-card">
+            <canvas id="radarCanvas" width="128" height="128"></canvas>
+            <span class="radar-label">RADAR</span>
+          </div>
+
+          <div class="hud-actions">
+            <button id="btn-arsenal" class="icon-btn" title="Kho 50 Vũ Khí (B)">🎒</button>
+            <button id="btn-camera" class="icon-btn" title="Đổi góc nhìn (V)">🎥</button>
+            <button id="btn-mute" class="icon-btn" title="Bật/Tắt âm thanh (M)">🔊</button>
+            <button id="btn-pause" class="icon-btn" title="Tạm dừng (ESC / P)">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Camera Mode & Current Zone Badges -->
+      <div class="top-left-pills">
+        <div id="camera-badge" class="camera-badge">🎥 Góc nhìn: Toàn cảnh [V]</div>
+        <div id="zone-badge" class="zone-badge">📍 KHU 1: CYBER CORE</div>
+        <div id="bloodlust-badge" class="bloodlust-badge hidden">🩸 CO-OP KHÁT MÁU</div>
+      </div>
+
+      <!-- Mission / Portal Objective Banner -->
+      <div id="mission-banner" class="mission-banner hidden"></div>
+
+      <!-- Center Announcement Banner -->
+      <div id="wave-banner" class="hidden">
+        <div id="wave-banner-sub">CHUẨN BỊ CHIẾN ĐẤU</div>
+        <div id="wave-banner-title">ĐỢT 1</div>
+      </div>
+
+      <!-- Bottom Bar -->
+      <div class="hud-bottom">
+        <!-- Player Vitals -->
+        <div class="hud-card vitals-card">
+          <div class="vital-row">
+            <div class="vital-label">
+              <span>❤️ MÁU</span>
+              <span id="hp-text">100 / 100</span>
+            </div>
+            <div class="bar-track hp-track">
+              <div id="hp-trail"></div>
+              <div id="hp-fill"></div>
+            </div>
+          </div>
+          <div class="vital-row" id="shield-row">
+            <div class="vital-label">
+              <span>🛡️ GIÁP NĂNG LƯỢNG</span>
+              <span id="shield-text">0 / 0</span>
+            </div>
+            <div class="bar-track shield-track">
+              <div id="shield-fill"></div>
+            </div>
+          </div>
+          <div class="stats-pills" id="passive-pills"></div>
+        </div>
+
+        <!-- Weapons Dock -->
+        <div class="weapons-dock" id="weapons-dock"></div>
+
+        <!-- Skills Dock -->
+        <div class="skills-dock" id="skills-dock"></div>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="screen-start" class="overlay-screen">
+      <div class="menu-panel">
+        <div class="title-badge">ENDLESS SURVIVAL CO-OP · 50 SÚNG · 4 KHU VỰC</div>
+        <h1 class="game-title">BIN<span>ZOMBIE</span></h1>
+        <p class="game-subtitle">
+          Sinh tồn vô tận qua 113+ cấp độ &amp; 40 chủng loài zombie tiến hóa. Khám phá 4 khu chiến đấu, 50 loại vũ khí, 10 kỹ năng (tối đa 4 ô) và chế độ Co-op nhiều người!
+        </p>
+
+        <div class="controls-grid">
+          <div class="ctrl-item"><kbd>W A S D</kbd><span>Di chuyển 4 Khu</span></div>
+          <div class="ctrl-item"><kbd>Chuột / K</kbd><span>Ngắm &amp; Bắn</span></div>
+          <div class="ctrl-item"><kbd>V / B</kbd><span>Góc nhìn / Kho Súng</span></div>
+          <div class="ctrl-item"><kbd>1 - 4</kbd><span>Đổi vũ khí</span></div>
+          <div class="ctrl-item"><kbd>SPACE</kbd><span>Ô Skill 1</span></div>
+          <div class="ctrl-item"><kbd>Q / E / R</kbd><span>Ô Skill 2-4</span></div>
+        </div>
+
+        <div class="code-box">
+          <label for="start-code-input">🔑 Nhập Code Đặc Quyền (nếu có)</label>
+          <div class="code-input-row">
+            <input id="start-code-input" type="password" autocomplete="off" placeholder="Nhập mã code bí mật..." />
+            <span id="start-code-status" class="code-status">Thường</span>
+          </div>
+        </div>
+
+        <div class="start-actions">
+          <button id="btn-start" class="primary-btn">
+            <span>CHƠI ĐƠN (SOLO)</span>
+            <small>Nhấn ENTER hoặc Click</small>
+          </button>
+          <button id="btn-open-coop" class="coop-btn">
+            <span>👥 CHƠI NHIỀU NGƯỜI (CO-OP)</span>
+            <small>Tạo phòng hoặc vào phòng chơi cùng bạn bè (1–12 người)</small>
+          </button>
+        </div>
+
+        <div class="best-record">
+          Kỷ lục cá nhân: <strong id="start-highscore">0</strong> điểm · Đợt cao nhất: <strong id="start-bestwave">0</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multiplayer Co-op Lobby -->
+    <div id="screen-coop" class="overlay-screen hidden">
+      <div class="menu-panel">
+        <div class="title-badge">ONLINE / DOMAIN CO-OP (TỐI ĐA 12 NGƯỜI)</div>
+        <h2 style="font-size:28px;font-weight:900;margin-bottom:8px;">PHÒNG CHIẾN ĐẤU CO-OP</h2>
+        <p class="game-subtitle" style="margin-bottom:16px;">
+          Mở cùng tên miền web hoặc LAN/VPN trên máy khác, nhập chung Mã Phòng để lập đội tối đa 12 người chiến đấu cùng nhau!
+        </p>
+
+        <div class="coop-form" style="grid-template-columns:1fr 1fr 1fr;">
+          <div class="coop-field">
+            <label for="coop-name">Tên nhân vật</label>
+            <input id="coop-name" type="text" maxlength="14" value="Chiến Binh" placeholder="Nhập tên..." />
+          </div>
+          <div class="coop-field">
+            <label for="coop-room">Mã phòng</label>
+            <input id="coop-room" type="text" maxlength="8" value="ZOMBIE" placeholder="VD: ZOMBIE" />
+          </div>
+          <div class="coop-field">
+            <label for="coop-admin-code">Code (nếu có)</label>
+            <input id="coop-admin-code" type="password" autocomplete="off" placeholder="Mã code..." />
+          </div>
+        </div>
+
+        <div id="coop-lobby-controls" class="coop-btn-row">
+          <button id="btn-create-room" class="primary-btn" style="padding:12px;">TẠO PHÒNG MỚI</button>
+          <button id="btn-join-room" class="coop-btn" style="padding:12px;">VÀO PHÒNG</button>
+        </div>
+
+        <div id="coop-room-box" class="coop-room-box hidden">
+          <div class="coop-room-head">
+            <span>MÃ PHÒNG: <strong id="coop-room-code">---</strong> <small id="coop-room-count" style="color:#94a3b8;margin-left:6px;">(1/12)</small></span>
+            <span id="coop-role-badge" class="threat-tag">CHỦ PHÒNG</span>
+          </div>
+          <div id="coop-members" class="coop-members"></div>
+          <div class="coop-btn-row" style="margin-top:12px;">
+            <button id="btn-start-coop" class="primary-btn">BẮT ĐẦU CO-OP</button>
+            <button id="btn-leave-room" class="secondary-btn">RỜI PHÒNG</button>
+          </div>
+          <div id="coop-wait-host" class="coop-wait-text hidden">⏳ Đang chờ Chủ phòng nhấn Bắt đầu...</div>
+        </div>
+
+        <div id="coop-error" class="coop-error hidden"></div>
+        <button id="btn-back-coop" class="secondary-btn" style="margin-top:14px;">← QUAY LẠI MENU</button>
+      </div>
+    </div>
+
+    <!-- Wave Upgrade / Skill Draft Screen -->
+    <div id="screen-upgrade" class="overlay-screen hidden">
+      <div class="upgrade-container">
+        <div class="upgrade-header">
+          <span class="upgrade-tag" id="upgrade-wave-tag">HOÀN THÀNH ĐỢT 1</span>
+          <h2>CHỌN NÂNG CẤP &amp; KỸ NĂNG</h2>
+          <p>Nhấn phím <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> hoặc click vào thẻ để nhận sức mạnh</p>
+        </div>
+        <div class="upgrade-cards" id="upgrade-cards"></div>
+      </div>
+    </div>
+
+    <!-- NPC Shop Modal (Safe Zone Sanctuary) -->
+    <div id="screen-shop" class="overlay-screen hidden">
+      <div class="shop-panel">
+        <div class="shop-header">
+          <div>
+            <span class="upgrade-tag" id="shop-npc-role">THỢ RÈN VŨ KHÍ</span>
+            <h2 id="shop-npc-name">KAEL // XƯỞNG SÚNG</h2>
+            <p id="shop-npc-desc">Nâng cấp thông số vũ khí bằng Vàng kiếm được từ chiến trường</p>
+          </div>
+          <div class="shop-wallet">
+            <small>TÀI KHOẢN</small>
+            <strong>🪙 <span id="shop-coins">0</span></strong>
+          </div>
+        </div>
+        <div id="shop-player-stats" class="shop-player-stats"></div>
+        <div id="shop-forge-feedback" class="shop-forge-feedback hidden"></div>
+        <div id="shop-items" class="shop-items"></div>
+        <div class="shop-footer">
+          <span class="shop-hint">Nhấn phím <kbd>1</kbd>-<kbd>5</kbd> hoặc Click để mua · <kbd>ESC</kbd> / <kbd>G</kbd> để đóng</span>
+          <button id="btn-close-shop" class="secondary-btn shop-close-btn">ĐÓNG CỬA HÀNG</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Arsenal Modal (Browse & Equip 50 Weapons & 10 Skills into 4 Slots) -->
+    <div id="screen-arsenal" class="overlay-screen hidden">
+      <div class="shop-panel arsenal-panel">
+        <div class="shop-header">
+          <div>
+            <span class="upgrade-tag">KHO TRANG BỊ BINZOMBIE</span>
+            <h2 id="arsenal-title">50 VŨ KHÍ · LẮP VÀO Ô [1–4]</h2>
+            <p id="arsenal-subtitle">Bấm vào trang bị đã mở khóa để lắp ngay vào ô đang chọn (<strong id="arsenal-active-slot">Ô 1</strong>).</p>
+          </div>
+          <div class="arsenal-tabs">
+            <button id="tab-arsenal-weapons" class="arsenal-slot-btn active">🔫 50 Vũ Khí</button>
+            <button id="tab-arsenal-skills" class="arsenal-slot-btn">⚡ 10 Kỹ Năng</button>
+          </div>
+        </div>
+        <div class="arsenal-slot-picker" id="arsenal-slot-picker" style="margin-bottom:10px;"></div>
+        <div id="arsenal-grid" class="arsenal-grid"></div>
+        <div class="shop-footer">
+          <span class="shop-hint">Mở khóa thêm qua nâng cấp sau mỗi đợt · Nhấn <kbd>B</kbd> hoặc <kbd>ESC</kbd> để đóng</span>
+          <button id="btn-close-arsenal" class="secondary-btn shop-close-btn">ĐÓNG KHO</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="screen-pause" class="overlay-screen hidden">
+      <div class="menu-panel compact">
+        <h2>TẠM DỪNG</h2>
+        <div id="pause-stats" class="pause-stats"></div>
+        <div class="menu-buttons">
+          <button id="btn-resume" class="primary-btn">TIẾP TỤC</button>
+          <button id="btn-restart-pause" class="secondary-btn">CHƠI LẠI TỪ ĐẦU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="screen-gameover" class="overlay-screen hidden">
+      <div class="menu-panel gameover-panel">
+        <div class="title-badge danger">NHIỆM VỤ THẤT BẠI</div>
+        <h2 class="gameover-title">BẠN ĐÃ GỤC NGÃ</h2>
+        <div class="summary-grid" id="gameover-summary"></div>
+        <div id="new-record-banner" class="new-record hidden">🏆 KỶ LỤC MỚI!</div>
+        <button id="btn-restart" class="primary-btn">CHIẾN ĐẤU LẠI</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
+</body>
+</html>
