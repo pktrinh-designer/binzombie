@@ -130,6 +130,7 @@ function broadcastRoomList(room) {
   const members = Array.from(room.clients.values()).map((c) => ({
     id: c.id,
     name: c.name,
+    characterId: c.characterId || 'bamin',
     isHost: c.id === room.hostId,
     isAdmin: !!c.isAdmin,
   }));
@@ -185,11 +186,12 @@ function handleWsMessage(client, rawText) {
       return;
     }
     client.name = String(msg.name || 'Chiến Binh 1').slice(0, 16);
+    client.characterId = String(msg.characterId || 'bamin').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
     client.isAdmin = String(msg.adminCode || '').trim() === ADMIN_CODE;
     client.roomCode = code;
     const room = { code, hostId: client.id, clients: new Map([[client.id, client]]) };
     rooms.set(code, room);
-    sendJson(client, { type: 'joined', clientId: client.id, roomCode: code, isHost: true, isAdmin: client.isAdmin, maxPlayers: MAX_ROOM_PLAYERS });
+    sendJson(client, { type: 'joined', clientId: client.id, roomCode: code, isHost: true, isAdmin: client.isAdmin, characterId: client.characterId, maxPlayers: MAX_ROOM_PLAYERS });
     broadcastRoomList(room);
     return;
   }
@@ -208,15 +210,16 @@ function handleWsMessage(client, rawText) {
       return;
     }
     client.name = String(msg.name || `Chiến Binh ${room.clients.size + 1}`).slice(0, 16);
+    client.characterId = String(msg.characterId || 'bamin').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
     client.isAdmin = String(msg.adminCode || '').trim() === ADMIN_CODE;
     client.roomCode = code;
     room.clients.set(client.id, client);
-    sendJson(client, { type: 'joined', clientId: client.id, roomCode: code, isHost: false, isAdmin: client.isAdmin, maxPlayers: MAX_ROOM_PLAYERS });
+    sendJson(client, { type: 'joined', clientId: client.id, roomCode: code, isHost: false, isAdmin: client.isAdmin, characterId: client.characterId, maxPlayers: MAX_ROOM_PLAYERS });
     broadcastRoomList(room);
     // Notify host so if game is already running, host spawns teammate immediately
     const host = room.clients.get(room.hostId);
     if (host) {
-      sendJson(host, { type: 'player_joined', id: client.id, name: client.name, isAdmin: client.isAdmin });
+      sendJson(host, { type: 'player_joined', id: client.id, name: client.name, characterId: client.characterId, isAdmin: client.isAdmin });
     }
     return;
   }
@@ -231,6 +234,7 @@ function handleWsMessage(client, rawText) {
         members: Array.from(room.clients.values()).map((m) => ({
           id: m.id,
           name: m.name,
+          characterId: m.characterId || 'bamin',
           isHost: m.id === room.hostId,
           isAdmin: !!m.isAdmin,
         })),

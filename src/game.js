@@ -12,10 +12,12 @@ import {
   getGunsmithItems,
   getSupplyItems,
   getForgeItems,
+  getWeaponMarketItems,
   WEAPON_CATALOG,
   WEAPON_DEFS,
   SKILL_CATALOG,
   SKILL_DEFS,
+  CHARACTER_ROSTER,
   ZOMBIE_BOSS_DEF,
   getActiveZombiePool,
   getWaveScaling,
@@ -34,6 +36,23 @@ const radarCtx = radarCanvas.getContext('2d');
 // DOM Elements
 const hudEl = document.getElementById('hud');
 const startScreen = document.getElementById('screen-start');
+const storyScreen = document.getElementById('screen-story');
+const characterScreen = document.getElementById('screen-characters');
+const characterGridEl = document.getElementById('character-grid');
+const btnStoryContinue = document.getElementById('btn-story-continue');
+const btnStorySkip = document.getElementById('btn-story-skip');
+const btnCharacterConfirm = document.getElementById('btn-character-confirm');
+const btnCharacterBack = document.getElementById('btn-character-back');
+const storyKickerEl = document.getElementById('story-kicker');
+const storyTitleEl = document.getElementById('story-title');
+const storyCopyEl = document.getElementById('story-copy');
+const storyProgressEl = document.getElementById('story-progress');
+const characterDialogueEl = document.getElementById('character-dialogue');
+const touchMoveEl = document.getElementById('touch-move');
+const touchMoveKnobEl = document.getElementById('touch-move-knob');
+const touchFireEl = document.getElementById('touch-fire');
+const touchInteractEl = document.getElementById('touch-interact');
+const touchSwitchEl = document.getElementById('touch-switch');
 const coopScreen = document.getElementById('screen-coop');
 const upgradeScreen = document.getElementById('screen-upgrade');
 const shopScreen = document.getElementById('screen-shop');
@@ -171,7 +190,13 @@ class BinZombieGame {
   constructor() {
     this.fx = new FXSystem();
     this.net = new NetClient();
-    this.state = 'menu'; // menu | playing | upgrade | shop | arsenal | paused | gameover
+    this.state = 'story';
+    this.storyPage = 0;
+    this.characterSelectMode = 'solo';
+    this.selectedCharacterId = 'bamin';
+    this.touch = { moveId: null, fireId: null, x: 0, y: 0, firing: false };
+    this.dialogueCooldown = 34;
+    this.dialogueTimer = 0;
     this.keys = new Set();
     this.mouse = {
       x: window.innerWidth / 2 + 160,
@@ -204,6 +229,7 @@ class BinZombieGame {
     this.currentSectorId = 'cyber';
     this.activeShopNpc = null;
     this.currentShopItems = [];
+    this.pendingMarketPurchaseIds = new Set();
     this.forgeFeedback = null;
     this.arsenalTargetSlot = 0;
     this.arsenalSkillSlot = 0;
@@ -212,6 +238,8 @@ class BinZombieGame {
       { id: 'gunsmith', x: 220, y: 380, r: 24, name: 'Kael (Thợ Rèn)', color: '#fb923c', icon: '⚒️' },
       { id: 'forger', x: 550, y: 340, r: 24, name: 'Vex (Ép Chỉ Số %)', color: '#c084fc', icon: '🎲' },
       { id: 'quartermaster', x: 880, y: 380, r: 24, name: 'Mira (Tiếp Tế)', color: '#4ade80', icon: '🛡️' },
+      { id: 'weapon_dealer', x: 800, y: 560, r: 26, name: 'Rhea Vân · Kho Súng', color: '#f472b6', icon: '🔫' },
+      { id: 'benrock', x: 170, y: 590, r: 24, name: 'BenRock · Nhà bác học', color: '#fde047', icon: '🧑‍🔬' },
     ];
     this.exitPortal = { x: SANCTUARY_WIDTH / 2, y: 118, radius: 52 };
 
@@ -228,6 +256,8 @@ class BinZombieGame {
 
     this.resize();
     this.syncRecordsUI();
+    this.renderStoryPage();
+    this.renderCharacterSelect();
     this.bindEvents();
     this.bindNetEvents();
   }
@@ -246,11 +276,15 @@ class BinZombieGame {
     highscoreValueEl.textContent = rec.highScore.toLocaleString();
   }
 
-  createPlayerEntity(id, name, colorIdx, x, y) {
-    return {
+  createPlayerEntity(id, name, colorIdx, x, y, characterId = this.selectedCharacterId) {
+    const character = CHARACTER_ROSTER.find((entry) => entry.id === characterId) || CHARACTER_ROSTER[0];
+    const starterSkillId = character.starterSkillId;
+    const player = {
       id,
-      name: name || 'Chiến Binh',
-      color: PLAYER_COLORS[colorIdx % PLAYER_COLORS.length],
+      name: character.name || name || 'Chiến Binh',
+      characterId: character.id,
+      personality: character.personality,
+      color: character.color || PLAYER_COLORS[colorIdx % PLAYER_COLORS.length],
       x,
       y,
       radius: 17,
@@ -283,22 +317,24 @@ class BinZombieGame {
       speedBoostTimer: 0,
       padCooldown: 0,
       bladeStormTimer: 0,
+      bladeStormDamage: 40,
       bladeHitTimer: 0,
+      dialogueLockTimer: 0,
       fireTimer: 0,
       reloading: false,
       reloadTimer: 0,
       reloadDuration: 1,
-      // 50-Weapon system: 4 active slots + full unlocked set
+      // 150-weapon system: 4 active slots + full unlocked set
       weaponSlots: ['rusty_carbine', null, null, null],
       activeSlot: 0,
       activeWeaponId: 'rusty_carbine',
       unlockedWeapons: new Set(['rusty_carbine']),
       weaponLevels: { rusty_carbine: 1 },
       weaponAmmo: { rusty_carbine: WEAPON_DEFS.rusty_carbine.magSize },
-      // 10-Skill system: max 4 equipped slots (SPACE, Q, E, R)
-      skillSlots: ['dash', 'emp', null, null],
+      // 150-skill catalog, with four active slots (SPACE, Q, E, R).
+      skillSlots: [starterSkillId, 'emp', null, null],
       skillState: {
-        dash: { level: 1, timer: 0, cooldown: SKILL_DEFS.dash.cooldown },
+        [starterSkillId]: { level: 1, timer: 0, cooldown: SKILL_DEFS[starterSkillId].cooldown },
         emp: { level: 1, timer: 0, cooldown: SKILL_DEFS.emp.cooldown },
       },
       passives: {
@@ -310,6 +346,183 @@ class BinZombieGame {
       vampCounter: 0,
       input: { up: false, down: false, left: false, right: false, shoot: false, aimX: x + 160, aimY: y },
     };
+    const passive = character.passive || {};
+    player.maxHp += passive.maxHp || 0;
+    player.hp = player.maxHp;
+    player.maxShield = passive.maxShield || 0;
+    player.shield = player.maxShield;
+    player.speedMult = passive.speedMult || 1;
+    player.damageMult = passive.damageMult || 1;
+    player.fireRateMult = passive.fireRateMult || 1;
+    player.reloadMult = passive.reloadMult || 1;
+    player.magMult = passive.magMult || 1;
+    player.bulletSpeedMult = passive.bulletSpeedMult || 1;
+    player.critChance += passive.critChance || 0;
+    return player;
+  }
+
+  renderStoryPage() {
+    const pages = [
+      {
+        kicker: 'BIỂN TÂY AKLOVIC · HÒN ĐẢO NGHIÊN CỨU',
+        title: 'TÍN HIỆU TỪ HÒN ĐẢO',
+        copy: 'Ngoài khơi phía tây vương quốc AKLOVIC, nhà bác học BenRock đang nghiên cứu một chất nhầy xanh đen kỳ lạ. Ông tin nó có thể lưu trữ năng lượng của cả một thành phố.',
+      },
+      {
+        kicker: 'PHÒNG THÍ NGHIỆM BENROCK · 02:17',
+        title: 'THÍ NGHIỆM VƯỢT KHỎI KIỂM SOÁT',
+        copy: 'Khi BenRock rời phòng trong chốc lát, chất nhầy bắt đầu co giật rồi tự chuyển động. Ông quay lại quá muộn: bể chứa vỡ tung, những khối nhầy tràn khỏi hòn đảo và bơi về đất liền.',
+      },
+      {
+        kicker: 'THÀNH PHỐ AKLOVIC · VÀI GIỜ SAU',
+        title: 'ĐÊM THÀNH PHỐ BỐC CHÁY',
+        copy: 'Chất nhầy xâm nhập vào người dân và biến họ thành xác sống. Phố cảng, viện nghiên cứu, khu dân cư và thành nội lần lượt chìm trong lửa. Những tín hiệu cầu cứu cuối cùng vang lên từ khắp thành phố.',
+      },
+      {
+        kicker: 'TRẠM TIẾP TẾ · LỆNH TRIỂN KHAI',
+        title: 'NHỮNG CỖ MÁY CHIẾN ĐẤU',
+        copy: 'Để cứu AKLOVIC, BenRock chế tạo các cỗ máy chiến đấu mang ký ức và tính cách của những người sống sót. Hãy chọn một chiến binh, tiếp tế tại trạm và cùng đồng đội mở đường qua từng khu phố.',
+      },
+    ];
+    const page = pages[this.storyPage] || pages[0];
+    storyKickerEl.textContent = page.kicker;
+    storyTitleEl.textContent = page.title;
+    storyCopyEl.textContent = page.copy;
+    storyProgressEl.innerHTML = pages.map((_, index) => `<i class="${index === this.storyPage ? 'active' : ''}"></i>`).join('');
+    btnStoryContinue.textContent = this.storyPage === pages.length - 1 ? 'VÀO AKLOVIC' : 'TIẾP TỤC';
+  }
+
+  showStartMenu() {
+    storyScreen.classList.add('hidden');
+    characterScreen.classList.add('hidden');
+    coopScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    this.state = 'menu';
+  }
+
+  describePassive(character) {
+    const passive = character.passive || {};
+    const traits = [];
+    if (passive.speedMult) traits.push(`tốc độ +${Math.round((passive.speedMult - 1) * 100)}%`);
+    if (passive.damageMult) traits.push(`sát thương +${Math.round((passive.damageMult - 1) * 100)}%`);
+    if (passive.fireRateMult) traits.push(`tốc bắn +${Math.round((1 - passive.fireRateMult) * 100)}%`);
+    if (passive.maxHp) traits.push(`máu +${passive.maxHp}`);
+    if (passive.maxShield) traits.push(`giáp +${passive.maxShield}`);
+    if (passive.critChance) traits.push(`chí mạng +${Math.round(passive.critChance * 100)}%`);
+    if (passive.reloadMult) traits.push(`nạp đạn nhanh hơn ${Math.round((1 - passive.reloadMult) * 100)}%`);
+    if (passive.magMult) traits.push(`băng đạn +${Math.round((passive.magMult - 1) * 100)}%`);
+    return traits.length ? traits.join(' · ') : 'Bộ trang bị cân bằng';
+  }
+
+  renderCharacterSelect() {
+    characterGridEl.innerHTML = '';
+    for (const character of CHARACTER_ROSTER) {
+      const skill = SKILL_DEFS[character.starterSkillId];
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `character-card ${character.id === this.selectedCharacterId ? 'selected' : ''}`;
+      card.style.setProperty('--hero-color', character.color);
+      card.innerHTML = `
+        <div class="character-card-head">
+          <span class="character-avatar">${character.icon}</span>
+          <span><strong>${character.name}</strong><small>${character.gender === 'nữ' ? 'Nữ' : 'Nam'} · Cỗ máy chiến đấu</small></span>
+        </div>
+        <p>${character.biography}</p>
+        <p>${character.personality}</p>
+        <span class="character-skill">${skill.icon} ${skill.name}</span>
+        <small>${character.passiveName}: ${this.describePassive(character)}</small>
+      `;
+      card.addEventListener('click', () => {
+        this.selectedCharacterId = character.id;
+        this.renderCharacterSelect();
+      });
+      characterGridEl.appendChild(card);
+    }
+  }
+
+  openCharacterSelect(mode) {
+    this.characterSelectMode = mode;
+    startScreen.classList.add('hidden');
+    coopScreen.classList.add('hidden');
+    characterScreen.classList.remove('hidden');
+    btnCharacterConfirm.textContent = mode === 'coop' ? 'TIẾP TỤC ĐẾN PHÒNG CO-OP' : 'BẮT ĐẦU CHIẾN ĐẤU';
+    this.renderCharacterSelect();
+    this.state = 'characterselect';
+  }
+
+  confirmCharacterSelect() {
+    characterScreen.classList.add('hidden');
+    if (this.characterSelectMode === 'coop') {
+      coopErrorEl.classList.add('hidden');
+      coopScreen.classList.remove('hidden');
+      this.state = 'menu';
+      return;
+    }
+    this.startSoloRun();
+  }
+
+  updateTouchMove(event) {
+    const rect = touchMoveEl.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const max = rect.width * 0.32;
+    const dx = event.clientX - centerX;
+    const dy = event.clientY - centerY;
+    const length = Math.hypot(dx, dy) || 1;
+    const scale = Math.min(1, max / length);
+    this.touch.x = (dx * scale) / max;
+    this.touch.y = (dy * scale) / max;
+    touchMoveKnobEl.style.transform = `translate(calc(-50% + ${dx * scale}px), calc(-50% + ${dy * scale}px))`;
+  }
+
+  clearTouchMove() {
+    this.touch.moveId = null;
+    this.touch.x = 0;
+    this.touch.y = 0;
+    touchMoveKnobEl.style.transform = 'translate(-50%, -50%)';
+  }
+
+  clearTouchInput() {
+    this.clearTouchMove();
+    this.touch.fireId = null;
+    this.touch.firing = false;
+  }
+
+  setCharacterDialogue(text) {
+    characterDialogueEl.textContent = text;
+    characterDialogueEl.classList.remove('hidden');
+    this.dialogueTimer = 3.4;
+  }
+
+  updateCharacterDialogue(dt) {
+    if (this.dialogueTimer > 0) {
+      this.dialogueTimer -= dt;
+      if (this.dialogueTimer <= 0) characterDialogueEl.classList.add('hidden');
+    }
+    if (this.net.mode === 'client') return;
+    this.dialogueCooldown -= dt;
+    const safeMoment = this.zone === 'sanctuary' || (this.waveToSpawn === 0 && this.zombies.length === 0);
+    if (this.dialogueCooldown > 0 || !safeMoment) return;
+
+    const active = Array.from(this.players.values()).filter((pl) => !pl.downed);
+    if (active.length === 0) return;
+    const local = this.player;
+    const partner = active.find((pl) => pl !== local && Math.hypot(pl.x - local.x, pl.y - local.y) < 460);
+    const hero = CHARACTER_ROSTER.find((entry) => entry.id === local.characterId) || CHARACTER_ROSTER[0];
+    const lines = [
+      `${hero.name}: “AKLOVIC vẫn còn người cần cứu.” · BenRock: “Đúng vậy. Tôi sẽ dẫn đường tới khu tiếp theo.”`,
+      `${hero.name}: “Bộ giáp này nghe như sắp rã ra.” · BenRock: “Tôi sẽ ghi chú lại… sau khi thành phố an toàn.”`,
+      `${hero.name}: “Ông có biết chất nhầy phát ra tiếng không?” · BenRock: “Tôi biết. Và tôi ước gì mình chưa từng nghe thấy.”`,
+      `${hero.name}: “Cảm ơn vì đã tạo ra chúng tôi, BenRock.” · BenRock: “Hãy giúp tôi sửa lại sai lầm này.”`,
+    ];
+    const text = partner
+      ? `${hero.name}: “Cậu còn ổn chứ?” · ${partner.name}: “Ổn. Tiến lên cùng nhau.”`
+      : lines[Math.floor(Math.random() * lines.length)];
+    local.dialogueLockTimer = Math.max(local.dialogueLockTimer, 1.5);
+    if (partner) partner.dialogueLockTimer = Math.max(partner.dialogueLockTimer, 1.5);
+    this.setCharacterDialogue(text);
+    if (this.net.mode === 'host') this.net.send({ type: 'coop_dialogue', text });
+    this.dialogueCooldown = 38 + Math.random() * 28;
   }
 
   bindNetEvents() {
@@ -317,6 +530,8 @@ class BinZombieGame {
       coopErrorEl.textContent = msg.message || 'Lỗi kết nối.';
       coopErrorEl.classList.remove('hidden');
     });
+
+    this.net.on('coop_dialogue', (msg) => this.setCharacterDialogue(msg.text || 'BenRock: “Giữ đội hình, chiến binh.”'));
 
     this.net.on('joined', (msg) => {
       coopErrorEl.classList.add('hidden');
@@ -364,7 +579,8 @@ class BinZombieGame {
           msg.name,
           this.players.size,
           cx + Math.cos(ang) * 68,
-          cy + Math.sin(ang) * 68
+          cy + Math.sin(ang) * 68,
+          msg.characterId
         );
         if (msg.isAdmin) applyAdminLoadout(pl);
         this.players.set(msg.id, pl);
@@ -481,7 +697,11 @@ class BinZombieGame {
       this.keys.add(code);
 
       if (this.state === 'menu' && code === 'Enter' && coopScreen.classList.contains('hidden')) {
-        this.startSoloRun();
+        this.openCharacterSelect('solo');
+        return;
+      }
+      if (this.state === 'story' && code === 'Enter') {
+        this.showStartMenu();
         return;
       }
 
@@ -556,6 +776,7 @@ class BinZombieGame {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouse.down = false;
+      this.clearTouchInput();
     });
     window.addEventListener('mousemove', (e) => {
       this.mouse.x = e.clientX;
@@ -588,6 +809,65 @@ class BinZombieGame {
       this.dispatchLocalAction({ action: 'switchSlot', slot: validSlots[nextPos] });
     });
 
+    touchMoveEl.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'playing') return;
+      e.preventDefault();
+      this.touch.moveId = e.pointerId;
+      touchMoveEl.setPointerCapture(e.pointerId);
+      this.updateTouchMove(e);
+    });
+    touchMoveEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.touch.moveId) this.updateTouchMove(e);
+    });
+    const releaseTouch = (e) => {
+      if (e.pointerId === this.touch.moveId) this.clearTouchMove();
+      if (e.pointerId === this.touch.fireId) {
+        this.touch.fireId = null;
+        this.touch.firing = false;
+      }
+    };
+    window.addEventListener('pointerup', releaseTouch);
+    window.addEventListener('pointercancel', releaseTouch);
+    touchFireEl.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'playing') return;
+      e.preventDefault();
+      this.touch.fireId = e.pointerId;
+      this.touch.firing = true;
+      touchFireEl.setPointerCapture(e.pointerId);
+    });
+    touchFireEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    for (let slot = 0; slot < 4; slot++) {
+      const button = document.getElementById(`touch-skill-${slot}`);
+      button.addEventListener('pointerdown', (e) => {
+        if (this.state !== 'playing') return;
+        e.preventDefault();
+        if (!this.player?.skillSlots[slot]) {
+          this.openArsenal();
+          return;
+        }
+        this.dispatchLocalAction({
+          action: 'skillSlot',
+          slot,
+          aimX: this.mouse.worldX,
+          aimY: this.mouse.worldY,
+        });
+      });
+    }
+    touchInteractEl.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'playing' || this.zone !== 'sanctuary') return;
+      e.preventDefault();
+      const npc = this.getNearbyNpc();
+      if (npc) this.openShop(npc.id);
+    });
+    touchSwitchEl.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'playing' || !this.player) return;
+      e.preventDefault();
+      const validSlots = this.player.weaponSlots.map((id, idx) => (id ? idx : -1)).filter((idx) => idx !== -1);
+      if (validSlots.length < 2) return;
+      const current = validSlots.indexOf(this.player.activeSlot);
+      this.dispatchLocalAction({ action: 'switchSlot', slot: validSlots[(current + 1) % validSlots.length] });
+    });
+
     const syncAdminCodeUi = (raw) => {
       const val = String(raw || '');
       if (startCodeInput && startCodeInput.value !== val) startCodeInput.value = val;
@@ -596,7 +876,7 @@ class BinZombieGame {
         const ok = isAdminCode(val);
         startCodeStatusEl.classList.toggle('admin', ok);
         startCodeStatusEl.textContent = ok
-          ? '👑 ADMIN ĐÃ KÍCH HOẠT: Mở toàn bộ 50 súng, 10 skill, giáp & chỉ số tối đa!'
+          ? `👑 ADMIN ĐÃ KÍCH HOẠT: Mở toàn bộ ${WEAPON_CATALOG.length} súng, ${SKILL_CATALOG.length} skill, giáp & chỉ số tối đa!`
           : val.trim()
             ? '❌ Mã không hợp lệ (chỉ có duy nhất 1 mã đặc quyền Admin).'
             : 'Chế độ Thường · Nhập đúng mã duy nhất để nhận đặc quyền Admin';
@@ -605,12 +885,19 @@ class BinZombieGame {
     if (startCodeInput) startCodeInput.addEventListener('input', (e) => syncAdminCodeUi(e.target.value));
     if (coopAdminCodeInput) coopAdminCodeInput.addEventListener('input', (e) => syncAdminCodeUi(e.target.value));
 
-    btnStart.addEventListener('click', () => this.startSoloRun());
-    btnOpenCoop.addEventListener('click', () => {
-      startScreen.classList.add('hidden');
-      coopScreen.classList.remove('hidden');
-      coopErrorEl.classList.add('hidden');
+    btnStoryContinue.addEventListener('click', () => {
+      if (this.storyPage < 3) {
+        this.storyPage += 1;
+        this.renderStoryPage();
+      } else {
+        this.showStartMenu();
+      }
     });
+    btnStorySkip.addEventListener('click', () => this.showStartMenu());
+    btnStart.addEventListener('click', () => this.openCharacterSelect('solo'));
+    btnOpenCoop.addEventListener('click', () => this.openCharacterSelect('coop'));
+    btnCharacterConfirm.addEventListener('click', () => this.confirmCharacterSelect());
+    btnCharacterBack.addEventListener('click', () => this.showStartMenu());
     btnBackCoop.addEventListener('click', () => {
       this.net.disconnectToSolo();
       coopRoomBox.classList.add('hidden');
@@ -625,6 +912,7 @@ class BinZombieGame {
         this.net.send({
           type: 'create_room',
           name: coopNameInput.value.trim() || 'Chiến Binh 1',
+          characterId: this.selectedCharacterId,
           roomCode: coopRoomInput.value.trim() || 'ZOMBIE',
           adminCode: (coopAdminCodeInput?.value || startCodeInput?.value || '').trim(),
         });
@@ -640,6 +928,7 @@ class BinZombieGame {
         this.net.send({
           type: 'join_room',
           name: coopNameInput.value.trim() || 'Chiến Binh',
+          characterId: this.selectedCharacterId,
           roomCode: coopRoomInput.value.trim() || 'ZOMBIE',
           adminCode: (coopAdminCodeInput?.value || startCodeInput?.value || '').trim(),
         });
@@ -715,7 +1004,7 @@ class BinZombieGame {
     else if (msg.action === 'reload') this.startReloadFor(pl);
     else if (msg.action === 'skillSlot') this.triggerSkillSlotFor(pl, msg.slot, msg.aimX, msg.aimY);
     else if (msg.action === 'selectUpgrade') this.applyPlayerUpgrade(pl, msg.index);
-    else if (msg.action === 'buyShop') this.applyPlayerShopBuy(pl, msg.npcId, msg.index);
+    else if (msg.action === 'buyShop') this.applyPlayerShopBuy(pl, msg.npcId, msg.index, msg.itemId);
   }
 
   initArena() {
@@ -772,19 +1061,19 @@ class BinZombieGame {
 
     // Interactive environmental pads per zone (Speed pads, Bio-acid vats, Lava pools, Jump warps!)
     this.sectorPads = [
-      // Cyber Core (Speed Boost Pads)
+      // Cảng Tây AKLOVIC (bệ tăng tốc dọc cầu cảng)
       { x: 640, y: 640, r: 44, kind: 'speed', color: '#38bdf8', label: '⚡ TĂNG TỐC' },
       { x: 1760, y: 1760, r: 44, kind: 'speed', color: '#38bdf8', label: '⚡ TĂNG TỐC' },
       // Bio-Lab (Natural Bio-Acid Hazards)
       { x: 3150, y: 820, r: 64, kind: 'acid', color: '#a3e635', label: '☣ AXIT' },
       { x: 4050, y: 1580, r: 64, kind: 'acid', color: '#a3e635', label: '☣ AXIT' },
-      // Magma Foundry (Volcanic Lava Pools)
-      { x: 820, y: 3150, r: 70, kind: 'lava', color: '#f97316', label: '🔥 DUNG NHAM' },
-      { x: 1580, y: 4050, r: 70, kind: 'lava', color: '#f97316', label: '🔥 DUNG NHAM' },
-      // Void Ruins (Energy Cooldown Pad + Warp Pads connecting opposite corners)
-      { x: 3600, y: 3100, r: 44, kind: 'energy', color: '#c084fc', label: '🔮 HỒI CHIÊU' },
-      { x: 4200, y: 4200, r: 46, kind: 'warp', targetX: 640, targetY: 1760, color: '#e879f9', label: '🌀 DỊCH CHUYỂN -> KHU 1' },
-      { x: 640, y: 1760, r: 46, kind: 'warp', targetX: 4200, targetY: 4200, color: '#e879f9', label: '🌀 DỊCH CHUYỂN -> KHU 4' },
+      // Phố Cháy (hố lửa và vùng đường nóng)
+      { x: 820, y: 3150, r: 70, kind: 'lava', color: '#f97316', label: '🔥 HỐ LỬA' },
+      { x: 1580, y: 4050, r: 70, kind: 'lava', color: '#f97316', label: '🔥 HỐ LỬA' },
+      // Thành Nội Hoàng Gia (trạm năng lượng và cổng ngầm nối hai đầu thành phố)
+      { x: 3600, y: 3100, r: 44, kind: 'energy', color: '#c084fc', label: '👑 HỒI CHIÊU' },
+      { x: 4200, y: 4200, r: 46, kind: 'warp', targetX: 640, targetY: 1760, color: '#e879f9', label: '🚇 CỔNG TỚI CẢNG TÂY' },
+      { x: 640, y: 1760, r: 46, kind: 'warp', targetX: 4200, targetY: 4200, color: '#e879f9', label: '🚇 CỔNG TỚI THÀNH NỘI' },
     ];
 
     this.buildSectorScenery();
@@ -802,7 +1091,7 @@ class BinZombieGame {
     };
     const props = [];
 
-    // 1) KHU 1: CYBER CORE (data conduits, helipads, server floor grates, holograms)
+    // 1) CẢNG TÂY: bến container, phao dẫn luồng và đường kẻ cầu cảng.
     const cyberPts = [
       { x: 680, y: 1200, w: 120, h: 120, angle: 0 },
       { x: 1720, y: 1200, w: 120, h: 120, angle: 0 },
@@ -825,7 +1114,7 @@ class BinZombieGame {
       });
     }
 
-    // 2) KHU 2: BIO-HAZARD LAB (bio-slime puddles, quarantine zones, specimen crates, petri rings)
+    // 2) VIỆN BENROCK: vũng chất nhầy, thùng mẫu vật và vòng phong tỏa.
     for (let i = 0; i < 22; i++) {
       const lobes = Array.from({ length: 4 }, () => ({
         dx: (rand() - 0.5) * 46,
@@ -855,7 +1144,7 @@ class BinZombieGame {
       });
     }
 
-    // 3) KHU 3: MAGMA FOUNDRY (lava fissures, scorched craters, steel grates, floating embers)
+    // 3) PHỐ CHÁY: mặt đường nứt, hố nổ, đống sắt vụn và tàn lửa.
     for (let i = 0; i < 26; i++) {
       const x = 160 + rand() * 2080;
       const y = 2560 + rand() * 2080;
@@ -902,7 +1191,7 @@ class BinZombieGame {
       });
     }
 
-    // 4) KHU 4: VOID RUINS (arcane rune circles, shattered flagstones, void crystal clusters, star wisps)
+    // 4) THÀNH NỘI: quảng trường hoàng gia, tượng đài vỡ và đèn đường còn sáng.
     for (let i = 0; i < 10; i++) {
       props.push({
         secId: 'void',
@@ -947,14 +1236,14 @@ class BinZombieGame {
 
     // Gate directional signposts painted at all 4 inter-zone archways
     props.push(
-      { secId: 'gate', kind: 'gate_sign', x: 2295, y: 1200, text: 'KHU 2 ▶ BIO-LAB', color: '#4ade80', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 2505, y: 1200, text: '◀ KHU 1 CYBER', color: '#38bdf8', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 1200, y: 2295, text: '▼ KHU 3 MAGMA', color: '#f97316', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 1200, y: 2505, text: '▲ KHU 1 CYBER', color: '#38bdf8', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 3600, y: 2295, text: '▼ KHU 4 VOID', color: '#c084fc', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 3600, y: 2505, text: '▲ KHU 2 BIO-LAB', color: '#4ade80', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 2295, y: 3600, text: 'KHU 4 ▶ VOID', color: '#c084fc', rot: 0 },
-      { secId: 'gate', kind: 'gate_sign', x: 2505, y: 3600, text: '◀ KHU 3 MAGMA', color: '#f97316', rot: 0 }
+      { secId: 'gate', kind: 'gate_sign', x: 2295, y: 1200, text: 'KHU 2 ▶ VIỆN BENROCK', color: '#4ade80', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 2505, y: 1200, text: '◀ KHU 1 CẢNG TÂY', color: '#38bdf8', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 1200, y: 2295, text: '▼ KHU 3 PHỐ CHÁY', color: '#f97316', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 1200, y: 2505, text: '▲ KHU 1 CẢNG TÂY', color: '#38bdf8', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 3600, y: 2295, text: '▼ KHU 4 THÀNH NỘI', color: '#c084fc', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 3600, y: 2505, text: '▲ KHU 2 VIỆN BENROCK', color: '#4ade80', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 2295, y: 3600, text: 'KHU 4 ▶ THÀNH NỘI', color: '#c084fc', rot: 0 },
+      { secId: 'gate', kind: 'gate_sign', x: 2505, y: 3600, text: '◀ KHU 3 PHỐ CHÁY', color: '#f97316', rot: 0 }
     );
 
     this.sectorProps = props;
@@ -974,7 +1263,7 @@ class BinZombieGame {
 
   startSoloRun() {
     this.net.disconnectToSolo();
-    const localPlayer = this.createPlayerEntity('solo', 'Bạn', 0, 1200, 1200);
+    const localPlayer = this.createPlayerEntity('solo', 'Bạn', 0, 1200, 1200, this.selectedCharacterId);
     const enteredCode = (startCodeInput?.value || coopAdminCodeInput?.value || '').trim();
     if (isAdminCode(enteredCode)) {
       applyAdminLoadout(localPlayer);
@@ -989,7 +1278,7 @@ class BinZombieGame {
       const ang = (Math.PI * 2 * idx) / Math.max(1, members.length);
       const px = 1200 + (members.length > 1 ? Math.cos(ang) * spawnRad : 0);
       const py = 1200 + (members.length > 1 ? Math.sin(ang) * spawnRad : 0);
-      const pl = this.createPlayerEntity(m.id, m.name, idx, px, py);
+      const pl = this.createPlayerEntity(m.id, m.name, idx, px, py, m.characterId);
       if (m.isAdmin) applyAdminLoadout(pl);
       map.set(m.id, pl);
     });
@@ -999,9 +1288,12 @@ class BinZombieGame {
   startCoopClientRun(members) {
     sound.init();
     this.fx.reset();
+    this.pendingMarketPurchaseIds.clear();
+    this.dialogueTimer = 0;
+    this.clearTouchInput();
     this.players.clear();
     members.forEach((m, idx) => {
-      const pl = this.createPlayerEntity(m.id, m.name, idx, 1200, 1200);
+      const pl = this.createPlayerEntity(m.id, m.name, idx, 1200, 1200, m.characterId);
       if (m.isAdmin) applyAdminLoadout(pl);
       this.players.set(m.id, pl);
     });
@@ -1032,6 +1324,8 @@ class BinZombieGame {
     this.updateCameraBadge();
 
     startScreen.classList.add('hidden');
+    storyScreen.classList.add('hidden');
+    characterScreen.classList.add('hidden');
     coopScreen.classList.add('hidden');
     upgradeScreen.classList.add('hidden');
     shopScreen.classList.add('hidden');
@@ -1048,6 +1342,9 @@ class BinZombieGame {
   setupWorldRun(playersMap, localId) {
     sound.init();
     this.fx.reset();
+    this.pendingMarketPurchaseIds.clear();
+    this.dialogueTimer = 0;
+    this.clearTouchInput();
     this.bullets.length = 0;
     this.enemyProjectiles.length = 0;
     this.zombies.length = 0;
@@ -1081,6 +1378,8 @@ class BinZombieGame {
     this.elapsedTime = 0;
 
     startScreen.classList.add('hidden');
+    storyScreen.classList.add('hidden');
+    characterScreen.classList.add('hidden');
     coopScreen.classList.add('hidden');
     upgradeScreen.classList.add('hidden');
     shopScreen.classList.add('hidden');
@@ -1142,7 +1441,7 @@ class BinZombieGame {
 
     if (isSkills) {
       const skillKeys = ['SPACE', 'Q', 'E', 'R'];
-      if (arsenalTitleEl) arsenalTitleEl.textContent = '10 KỸ NĂNG · TỐI ĐA 4 Ô [SPACE / Q / E / R]';
+      if (arsenalTitleEl) arsenalTitleEl.textContent = `${SKILL_CATALOG.length} KỸ NĂNG · TỐI ĐA 4 Ô [SPACE / Q / E / R]`;
       if (arsenalSubtitleEl) {
         arsenalSubtitleEl.innerHTML = `Bấm vào kỹ năng đã mở khóa để lắp vào ô đang chọn (<strong id="arsenal-active-slot">${skillKeys[this.arsenalSkillSlot]}</strong>).`;
       }
@@ -1188,7 +1487,7 @@ class BinZombieGame {
       return;
     }
 
-    if (arsenalTitleEl) arsenalTitleEl.textContent = '50 VŨ KHÍ · LẮP VÀO Ô [1–4]';
+    if (arsenalTitleEl) arsenalTitleEl.textContent = `${WEAPON_CATALOG.length} VŨ KHÍ · LẮP VÀO Ô [1–4]`;
     if (arsenalSubtitleEl) {
       arsenalSubtitleEl.innerHTML = `Bấm vào trang bị đã mở khóa để lắp ngay vào ô đang chọn (<strong id="arsenal-active-slot">Ô ${this.arsenalTargetSlot + 1}</strong>).`;
     }
@@ -1303,6 +1602,11 @@ class BinZombieGame {
   }
 
   openShop(npcId) {
+    if (npcId === 'benrock') {
+      const hero = CHARACTER_ROSTER.find((entry) => entry.id === this.player.characterId) || CHARACTER_ROSTER[0];
+      this.setCharacterDialogue(`${hero.name}: “Tôi sẽ đưa AKLOVIC trở lại.” · BenRock: “Tôi sẽ ở trạm để hỗ trợ cậu.”`);
+      return;
+    }
     this.activeShopNpc = npcId;
     this.forgeFeedback = null;
     this.state = 'shop';
@@ -1327,24 +1631,38 @@ class BinZombieGame {
     const npcId = this.activeShopNpc;
     const isGunsmith = npcId === 'gunsmith';
     const isForger = npcId === 'forger';
+    const isWeaponDealer = npcId === 'weapon_dealer';
     const wep = WEAPON_DEFS[p.activeWeaponId];
-    this.currentShopItems = isGunsmith
+    this.currentShopItems = isWeaponDealer
+      ? getWeaponMarketItems(p, this.wave, this.currentSectorId)
+      : isGunsmith
       ? getGunsmithItems(p)
       : isForger
       ? getForgeItems(p)
       : getSupplyItems(p);
+    if (isWeaponDealer) {
+      for (const item of this.currentShopItems) {
+        if (this.pendingMarketPurchaseIds.has(item.id)) item.disabled = true;
+      }
+    }
 
-    document.getElementById('shop-npc-role').textContent = isGunsmith
+    document.getElementById('shop-npc-role').textContent = isWeaponDealer
+      ? 'KHO HÀNG NGẪU NHIÊN · GIỚI HẠN THEO ĐỢT'
+      : isGunsmith
       ? 'THỢ RÈN VŨ KHÍ'
       : isForger
       ? 'KỸ SƯ LƯỢNG TỬ · ÉP XÁC SUẤT'
       : 'THƯƠNG NHÂN TIẾP TẾ';
-    document.getElementById('shop-npc-name').textContent = isGunsmith
+    document.getElementById('shop-npc-name').textContent = isWeaponDealer
+      ? 'RHEA VÂN // TIẾP TẾ SÚNG'
+      : isGunsmith
       ? 'KAEL // NÂNG CẤP CHỈ SỐ SÚNG'
       : isForger
       ? 'VEX // ÉP CHỈ SỐ SÚNG ĐỎ ĐEN'
       : 'MIRA // GIÁP & LƯƠNG THỰC';
-    document.getElementById('shop-npc-desc').textContent = isGunsmith
+    document.getElementById('shop-npc-desc').textContent = isWeaponDealer
+      ? `Rhea chỉ nhận đơn hàng cấp ${Math.min(10, 1 + Math.floor(Math.max(0, this.wave - 1) / 4), 1 + ['cyber', 'biolab', 'magma', 'void'].indexOf(this.currentSectorId) * 3)} trở xuống ở đợt ${this.wave}. Vũ khí càng hiếm, giá càng cao.`
+      : isGunsmith
       ? `Nâng cấp an toàn cho súng (${wep.name}) bằng Vàng kiếm được.`
       : isForger
       ? `Thử vận may ép chỉ số súng (${wep.name}): TRÚNG tăng cực mạnh, XỊT sẽ mất cả 2 chỉ số!`
@@ -1403,7 +1721,7 @@ class BinZombieGame {
           </div>
           <div class="shop-item-right">
             <span class="forge-chance-badge">${item.chance}%</span>
-            <span class="shop-item-price">🪙 ${item.cost}</span>
+            <span class="shop-item-price">🪙 ${item.cost.toLocaleString('vi-VN')}</span>
           </div>
         `;
       } else {
@@ -1417,7 +1735,7 @@ class BinZombieGame {
               <div class="shop-item-sub">${item.stat}</div>
             </div>
           </div>
-          <div class="shop-item-price">🪙 ${item.cost}</div>
+          <div class="shop-item-price">🪙 ${item.cost.toLocaleString('vi-VN')}</div>
         `;
       }
       btn.addEventListener('click', () => this.buyShopItem(idx));
@@ -1429,8 +1747,10 @@ class BinZombieGame {
     const item = this.currentShopItems[idx];
     if (!item || item.disabled || this.player.coins < item.cost) return;
     if (this.net.mode === 'client') {
-      this.net.send({ type: 'action', action: 'buyShop', npcId: this.activeShopNpc, index: idx });
+      this.net.send({ type: 'action', action: 'buyShop', npcId: this.activeShopNpc, index: idx, itemId: item.id });
       this.player.coins -= item.cost;
+      if (this.activeShopNpc === 'weapon_dealer') this.pendingMarketPurchaseIds.add(item.id);
+      item.disabled = true;
       if (this.activeShopNpc !== 'forger') sound.playPurchase();
       this.renderShop();
     } else {
@@ -1440,14 +1760,16 @@ class BinZombieGame {
     }
   }
 
-  applyPlayerShopBuy(pl, npcId, idx) {
+  applyPlayerShopBuy(pl, npcId, idx, itemId = null) {
     const items =
-      npcId === 'gunsmith'
+      npcId === 'weapon_dealer'
+        ? getWeaponMarketItems(pl, this.wave, this.currentSectorId)
+        : npcId === 'gunsmith'
         ? getGunsmithItems(pl)
         : npcId === 'forger'
         ? getForgeItems(pl)
         : getSupplyItems(pl);
-    const item = items[idx];
+    const item = itemId ? items.find((offer) => offer.id === itemId) : items[idx];
     if (!item || item.disabled || pl.coins < item.cost) return;
     pl.coins -= item.cost;
 
@@ -1607,7 +1929,7 @@ class BinZombieGame {
       <div class="stat-box"><small>Đợt hiện tại</small><strong>Đợt ${this.wave}</strong></div>
       <div class="stat-box"><small>Điểm số</small><strong>${Math.floor(this.score).toLocaleString()}</strong></div>
       <div class="stat-box"><small>Đã tiêu diệt</small><strong>${this.kills}</strong></div>
-      <div class="stat-box"><small>Vũ khí đã mở</small><strong>${this.player.unlockedWeapons.size} / 50</strong></div>
+      <div class="stat-box"><small>Vũ khí đã mở</small><strong>${this.player.unlockedWeapons.size} / ${WEAPON_CATALOG.length}</strong></div>
     `;
     pauseScreen.classList.remove('hidden');
   }
@@ -1810,12 +2132,25 @@ class BinZombieGame {
     if (pl.downed) return;
     const skillId = pl.skillSlots[slotIdx];
     if (!skillId) return;
+    const baseSkillDef = SKILL_DEFS[skillId];
+    const effectId = baseSkillDef?.effect || skillId;
     const st = pl.skillState[skillId];
     if (!st || st.timer > 0) return;
 
+    const rankUpgrade = baseSkillDef?.rank ? 1 + (st.level - 1) * 0.35 : 1;
+    const skillDef = baseSkillDef?.rank
+      ? {
+          ...baseSkillDef,
+          damage: Math.round(baseSkillDef.damage * rankUpgrade),
+          healing: Math.round((baseSkillDef.healing || 0) * rankUpgrade),
+          radius: Math.round(baseSkillDef.radius * (1 + (st.level - 1) * 0.12)),
+          duration: +(baseSkillDef.duration * (1 + (st.level - 1) * 0.12)).toFixed(1),
+        }
+      : baseSkillDef;
+
     st.timer = st.cooldown;
 
-    if (skillId === 'dash') {
+    if (effectId === 'dash') {
       let dx = 0;
       let dy = 0;
       if (pl.id === this.player.id && this.net.mode !== 'client') {
@@ -1823,6 +2158,8 @@ class BinZombieGame {
         if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dy += 1;
         if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
         if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dx += 1;
+        dy += this.touch.y;
+        dx += this.touch.x;
       } else {
         if (pl.input.up) dy -= 1;
         if (pl.input.down) dy += 1;
@@ -1839,7 +2176,7 @@ class BinZombieGame {
       }
       pl.dashDirX = dx;
       pl.dashDirY = dy;
-      pl.dashTimer = 0.16;
+      pl.dashTimer = skillDef?.duration || 0.16;
       pl.invulnTimer = Math.max(pl.invulnTimer, 0.24);
       this.emitFx('sound', ['playDash']);
       this.emitFx('burst', [pl.x, pl.y, pl.color, 12, 220, 3, 0.35]);
@@ -1847,14 +2184,14 @@ class BinZombieGame {
         this.emitFx('ring', [pl.x, pl.y, 110, '#fb923c', 4, 0.3]);
         for (const z of this.zombies) {
           if (Math.hypot(z.x - pl.x, z.y - pl.y) < 115 + z.radius) {
-            this.damageZombie(z, 35 * st.level * pl.damageMult, false, 180, pl.x, pl.y, pl);
+          this.damageZombie(z, (skillDef?.damage || 35 * st.level) * pl.damageMult, false, 180, pl.x, pl.y, pl);
           }
         }
       }
-    } else if (skillId === 'emp') {
-      const radius = 230 + (st.level - 1) * 45;
-      const dmg = (75 + (st.level - 1) * 35) * pl.damageMult;
-      const stunTime = 1.6 + (st.level - 1) * 0.4;
+    } else if (effectId === 'emp') {
+      const radius = skillDef?.radius || 230 + (st.level - 1) * 45;
+      const dmg = (skillDef?.damage || 75 + (st.level - 1) * 35) * pl.damageMult;
+      const stunTime = skillDef?.duration || 1.6 + (st.level - 1) * 0.4;
       this.emitFx('sound', ['playEMP']);
       this.emitFx('shake', [11]);
       this.emitFx('ring', [pl.x, pl.y, radius, '#38bdf8', 7, 0.42]);
@@ -1867,24 +2204,24 @@ class BinZombieGame {
           this.emitFx('lightning', [pl.x, pl.y, z.x, z.y, '#38bdf8']);
         }
       }
-    } else if (skillId === 'turret') {
+    } else if (effectId === 'turret') {
       this.emitFx('sound', ['playTurret']);
       this.turrets.push({
         x: pl.x + Math.cos(pl.angle) * 34,
         y: pl.y + Math.sin(pl.angle) * 34,
         angle: pl.angle,
-        life: 12 + (st.level - 1) * 2,
-        maxLife: 12 + (st.level - 1) * 2,
+        life: skillDef?.duration || 12 + (st.level - 1) * 2,
+        maxLife: skillDef?.duration || 12 + (st.level - 1) * 2,
         fireTimer: 0.1,
         fireRate: Math.max(0.08, 0.18 * Math.pow(0.76, st.level - 1)),
-        damage: (22 + (st.level - 1) * 8) * pl.damageMult,
+        damage: (skillDef?.damage || 22 + (st.level - 1) * 8) * pl.damageMult,
         ownerId: pl.id,
       });
       this.emitFx('ring', [pl.x, pl.y, 70, '#4ade80', 3, 0.3]);
-    } else if (skillId === 'orbital') {
+    } else if (effectId === 'orbital') {
       this.emitFx('sound', ['playOrbital']);
-      const strikes = 3 + (st.level - 1) * 2;
-      const radius = 125 * (1 + (st.level - 1) * 0.25);
+      const strikes = skillDef?.strikes || 3 + (st.level - 1) * 2;
+      const radius = skillDef?.radius || 125 * (1 + (st.level - 1) * 0.25);
       const txBase = aimX ?? pl.x + Math.cos(pl.angle) * 180;
       const tyBase = aimY ?? pl.y + Math.sin(pl.angle) * 180;
       for (let i = 0; i < strikes; i++) {
@@ -1893,55 +2230,104 @@ class BinZombieGame {
         const tx = Math.max(80, Math.min(ARENA_SIZE - 80, txBase + Math.cos(offsetAngle) * offsetDist));
         const ty = Math.max(80, Math.min(ARENA_SIZE - 80, tyBase + Math.sin(offsetAngle) * offsetDist));
         this.emitFx('orbitalBeam', [tx, ty, radius]);
+        const beam = this.fx.orbitalBeams[this.fx.orbitalBeams.length - 1];
+        if (beam) {
+          beam.damage = skillDef?.damage || (240 + this.wave * 35);
+          beam.ownerId = pl.id;
+        }
       }
-    } else if (skillId === 'blackhole') {
+    } else if (effectId === 'blackhole') {
       this.emitFx('sound', ['playSkillGeneric', 'blackhole']);
       const tx = Math.max(120, Math.min(ARENA_SIZE - 120, aimX ?? pl.x + Math.cos(pl.angle) * 200));
       const ty = Math.max(120, Math.min(ARENA_SIZE - 120, aimY ?? pl.y + Math.sin(pl.angle) * 200));
-      const radius = 210 + (st.level - 1) * 35;
-      const duration = 3.2 + (st.level - 1) * 0.6;
+      const radius = skillDef?.radius || 210 + (st.level - 1) * 35;
+      const duration = skillDef?.duration || 3.2 + (st.level - 1) * 0.6;
       this.emitFx('blackhole', [tx, ty, radius, duration]);
-      this.fx.blackholes[this.fx.blackholes.length - 1].damagePerSec = (55 + st.level * 25) * pl.damageMult;
-    } else if (skillId === 'blade_storm') {
+      this.fx.blackholes[this.fx.blackholes.length - 1].damagePerSec = (skillDef?.damage || 55 + st.level * 25) * pl.damageMult;
+    } else if (effectId === 'blade_storm') {
       this.emitFx('sound', ['playSkillGeneric', 'blade_storm']);
-      pl.bladeStormTimer = 5.0 + (st.level - 1) * 1.2;
+      pl.bladeStormTimer = skillDef?.duration || 5.0 + (st.level - 1) * 1.2;
+      pl.bladeStormDamage = (skillDef?.damage || 26 + st.level * 14) * pl.damageMult;
       this.emitFx('ring', [pl.x, pl.y, 110, '#38bdf8', 4, 0.35]);
-    } else if (skillId === 'cryo_nova') {
+    } else if (effectId === 'cryo_nova') {
       this.emitFx('sound', ['playSkillGeneric', 'cryo_nova']);
-      const radius = 280 + (st.level - 1) * 50;
+      const radius = skillDef?.radius || 280 + (st.level - 1) * 50;
       this.emitFx('ring', [pl.x, pl.y, radius, '#67e8f9', 8, 0.45]);
       this.emitFx('burst', [pl.x, pl.y, '#67e8f9', 28, 320, 4, 0.5]);
       for (const z of this.zombies) {
         if (Math.hypot(z.x - pl.x, z.y - pl.y) <= radius + z.radius) {
-          z.stunTimer = Math.max(z.stunTimer, 2.8 + st.level * 0.4);
-          z.slowTimer = Math.max(z.slowTimer, 6.0);
-          this.damageZombie(z, (65 + st.level * 28) * pl.damageMult, false, 140, pl.x, pl.y, pl);
+          z.stunTimer = Math.max(z.stunTimer, skillDef?.duration || 2.8 + st.level * 0.4);
+          z.slowTimer = Math.max(z.slowTimer, skillDef?.duration * 2 || 6.0);
+          this.damageZombie(z, (skillDef?.damage || 65 + st.level * 28) * pl.damageMult, false, 140, pl.x, pl.y, pl);
         }
       }
-    } else if (skillId === 'hellfire_ring') {
+    } else if (effectId === 'hellfire_ring') {
       this.emitFx('sound', ['playSkillGeneric', 'hellfire_ring']);
       this.emitFx('shake', [10]);
-      const radius = 220 + (st.level - 1) * 40;
+      const radius = skillDef?.radius || 220 + (st.level - 1) * 40;
       this.emitFx('ring', [pl.x, pl.y, radius, '#f97316', 8, 0.4]);
       this.emitFx('burst', [pl.x, pl.y, '#fb923c', 30, 340, 4.5, 0.5]);
       for (const z of this.zombies) {
         if (Math.hypot(z.x - pl.x, z.y - pl.y) <= radius + z.radius) {
-          z.burnTimer = Math.max(z.burnTimer || 0, 4.0);
-          this.damageZombie(z, (95 + st.level * 38) * pl.damageMult, true, 240, pl.x, pl.y, pl);
+          z.burnTimer = Math.max(z.burnTimer || 0, skillDef?.duration || 4.0);
+          this.damageZombie(z, (skillDef?.damage || 95 + st.level * 38) * pl.damageMult, true, 240, pl.x, pl.y, pl);
         }
       }
-    } else if (skillId === 'chrono_field') {
+    } else if (effectId === 'chrono_field') {
       this.emitFx('sound', ['playSkillGeneric', 'chrono_field']);
-      this.chronoTimer = 4.5 + (st.level - 1) * 0.8;
-      pl.overdriveTimer = Math.max(pl.overdriveTimer, 4.5);
+      this.chronoTimer = skillDef?.duration || 4.5 + (st.level - 1) * 0.8;
+      pl.overdriveTimer = Math.max(pl.overdriveTimer, skillDef?.duration || 4.5);
       this.emitFx('ring', [pl.x, pl.y, 340, '#e879f9', 5, 0.5]);
       this.emitFx('text', [pl.x, pl.y - 28, 'NGƯNG ĐỌNG THỜI GIAN!', '#e879f9', 16]);
-    } else if (skillId === 'med_beacon') {
+    } else if (effectId === 'med_beacon') {
       this.emitFx('sound', ['playSkillGeneric', 'med_beacon']);
-      const radius = 155 + (st.level - 1) * 25;
-      const duration = 6.0 + (st.level - 1) * 1.0;
+      const radius = skillDef?.radius || 155 + (st.level - 1) * 25;
+      const duration = skillDef?.duration || 6.0 + (st.level - 1) * 1.0;
       this.emitFx('healZone', [pl.x, pl.y, radius, duration]);
-      this.fx.healZones[this.fx.healZones.length - 1].healPerSec = 18 + st.level * 6;
+      this.fx.healZones[this.fx.healZones.length - 1].healPerSec = skillDef?.damage || 18 + st.level * 6;
+    } else if (effectId === 'shield_burst') {
+      const radius = skillDef.radius;
+      const gain = Math.max(24, skillDef.damage);
+      pl.maxShield = Math.max(pl.maxShield, gain);
+      pl.shield = Math.min(pl.maxShield, pl.shield + gain);
+      pl.invulnTimer = Math.max(pl.invulnTimer, skillDef.duration);
+      this.emitFx('ring', [pl.x, pl.y, radius, '#7dd3fc', 6, 0.4]);
+      for (const z of this.zombies) {
+        if (Math.hypot(z.x - pl.x, z.y - pl.y) <= radius + z.radius) {
+          this.damageZombie(z, skillDef.damage * pl.damageMult, false, 280, pl.x, pl.y, pl);
+        }
+      }
+    } else if (effectId === 'chain_surge') {
+      const tx = aimX ?? pl.x;
+      const ty = aimY ?? pl.y;
+      const targets = this.zombies
+        .filter((z) => Math.hypot(z.x - tx, z.y - ty) <= skillDef.radius + z.radius)
+        .sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))
+        .slice(0, skillDef.strikes);
+      let from = { x: tx, y: ty };
+      for (const z of targets) {
+        this.emitFx('lightning', [from.x, from.y, z.x, z.y, '#67e8f9']);
+        this.damageZombie(z, skillDef.damage * pl.damageMult, false, 170, from.x, from.y, pl);
+        from = z;
+      }
+    } else if (effectId === 'pulse_heal') {
+      for (const ally of this.players.values()) {
+        if (Math.hypot(ally.x - pl.x, ally.y - pl.y) <= skillDef.radius) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + (skillDef.healing || 54));
+          ally.shield = Math.min(ally.maxShield, ally.shield + (skillDef.healing || 54) * 0.5);
+        }
+      }
+      this.emitFx('ring', [pl.x, pl.y, skillDef.radius, '#4ade80', 5, 0.55]);
+      this.emitFx('burst', [pl.x, pl.y, '#86efac', 22, 260, 4, 0.4]);
+    } else if (effectId === 'overdrive') {
+      pl.overdriveTimer = Math.max(pl.overdriveTimer, skillDef.duration);
+      pl.speedBoostTimer = Math.max(pl.speedBoostTimer, skillDef.duration);
+      this.emitFx('ring', [pl.x, pl.y, 130, '#38bdf8', 5, 0.42]);
+      for (const z of this.zombies) {
+        if (Math.hypot(z.x - pl.x, z.y - pl.y) <= 130 + z.radius) {
+          this.damageZombie(z, skillDef.damage * pl.damageMult, false, 220, pl.x, pl.y, pl);
+        }
+      }
     }
   }
 
@@ -2370,6 +2756,25 @@ class BinZombieGame {
 
     this.mouse.worldX = this.camera.x + aimOffX;
     this.mouse.worldY = this.camera.y + aimOffY;
+    if (this.touch.firing) {
+      let nearest = null;
+      let bestDistance = Infinity;
+      for (const zombie of this.zombies) {
+        if (zombie.hp <= 0) continue;
+        const distance = Math.hypot(zombie.x - p.x, zombie.y - p.y);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          nearest = zombie;
+        }
+      }
+      if (nearest) {
+        this.mouse.worldX = nearest.x;
+        this.mouse.worldY = nearest.y;
+      } else {
+        this.mouse.worldX = p.x + Math.cos(p.angle) * 500;
+        this.mouse.worldY = p.y + Math.sin(p.angle) * 500;
+      }
+    }
     if (!p.downed) {
       p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
     }
@@ -2393,6 +2798,7 @@ class BinZombieGame {
       this.muzzleFlashes[i].life -= dt;
       if (this.muzzleFlashes[i].life <= 0) this.muzzleFlashes.splice(i, 1);
     }
+    this.updateCharacterDialogue(dt);
 
     if (this.net.mode === 'client') {
       this.updateCameraAndLocalAim(dt);
@@ -2403,11 +2809,11 @@ class BinZombieGame {
         this.net.send({
           type: 'input',
           input: {
-            up: canInput && (this.keys.has('KeyW') || this.keys.has('ArrowUp')),
-            down: canInput && (this.keys.has('KeyS') || this.keys.has('ArrowDown')),
-            left: canInput && (this.keys.has('KeyA') || this.keys.has('ArrowLeft')),
-            right: canInput && (this.keys.has('KeyD') || this.keys.has('ArrowRight')),
-            shoot: canInput && (this.mouse.down || this.keys.has('KeyK')),
+            up: canInput && (this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touch.y < -0.18),
+            down: canInput && (this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touch.y > 0.18),
+            left: canInput && (this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touch.x < -0.18),
+            right: canInput && (this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touch.x > 0.18),
+            shoot: canInput && (this.mouse.down || this.touch.firing || this.keys.has('KeyK')),
             aimX: this.mouse.worldX,
             aimY: this.mouse.worldY,
           },
@@ -2441,6 +2847,7 @@ class BinZombieGame {
       if (pl.speedBoostTimer > 0) pl.speedBoostTimer -= dt;
       if (pl.padCooldown > 0) pl.padCooldown -= dt;
       if (pl.fireTimer > 0) pl.fireTimer -= dt;
+      if (pl.dialogueLockTimer > 0) pl.dialogueLockTimer = Math.max(0, pl.dialogueLockTimer - dt);
 
       // Blade Storm orbiting blades damage
       if (pl.bladeStormTimer > 0) {
@@ -2448,8 +2855,7 @@ class BinZombieGame {
         pl.bladeHitTimer -= dt;
         if (pl.bladeHitTimer <= 0) {
           pl.bladeHitTimer = 0.22;
-          const st = pl.skillState.blade_storm;
-          const bDmg = (26 + (st ? st.level : 1) * 14) * pl.damageMult;
+          const bDmg = pl.bladeStormDamage || 40 * pl.damageMult;
           for (const z of this.zombies) {
             if (z.hp > 0 && Math.hypot(z.x - pl.x, z.y - pl.y) <= 108 + z.radius) {
               this.damageZombie(z, bDmg, false, 95, pl.x, pl.y, pl);
@@ -2509,16 +2915,22 @@ class BinZombieGame {
         let my = 0;
         if (isLocal) {
           if (this.state === 'playing') {
-            if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my -= 1;
-            if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my += 1;
-            if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
-            if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
+            if (pl.dialogueLockTimer <= 0) {
+              if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my -= 1;
+              if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my += 1;
+              if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
+              if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
+              mx += this.touch.x;
+              my += this.touch.y;
+            }
           }
         } else {
-          if (pl.input.up) my -= 1;
-          if (pl.input.down) my += 1;
-          if (pl.input.left) mx -= 1;
-          if (pl.input.right) mx += 1;
+          if (pl.dialogueLockTimer <= 0) {
+            if (pl.input.up) my -= 1;
+            if (pl.input.down) my += 1;
+            if (pl.input.left) mx -= 1;
+            if (pl.input.right) mx += 1;
+          }
         }
         if (mx !== 0 || my !== 0) {
           const len = Math.hypot(mx, my);
@@ -2561,7 +2973,7 @@ class BinZombieGame {
     }
 
     this.updateCameraAndLocalAim(dt);
-    if (this.state === 'playing' && !this.player.downed && (this.mouse.down || this.keys.has('KeyK')) && this.player.fireTimer <= 0) {
+    if (this.state === 'playing' && !this.player.downed && (this.mouse.down || this.touch.firing || this.keys.has('KeyK')) && this.player.fireTimer <= 0) {
       this.fireActiveWeaponFor(this.player);
     }
 
@@ -2980,10 +3392,11 @@ class BinZombieGame {
           this.emitFx('scorch', [b.x, b.y, b.radius * 0.8]);
           this.emitFx('ring', [b.x, b.y, b.radius * 1.15, '#38bdf8', 7, 0.4]);
           this.emitFx('burst', [b.x, b.y, '#7dd3fc', 24, 340, 4.5, 0.5]);
-          const dmg = (240 + this.wave * 35) * this.player.damageMult;
+          const owner = this.players.get(b.ownerId) || this.player;
+          const dmg = (b.damage || (240 + this.wave * 35)) * owner.damageMult;
           for (const z of this.zombies) {
             if (z.hp > 0 && Math.hypot(z.x - b.x, z.y - b.y) <= b.radius + z.radius) {
-              this.damageZombie(z, dmg, true, 240, b.x, b.y);
+              this.damageZombie(z, dmg, true, 240, b.x, b.y, owner);
             }
           }
         }
@@ -3303,6 +3716,9 @@ class BinZombieGame {
       players: Array.from(this.players.values()).map((pl) => ({
         id: pl.id,
         name: pl.name,
+        characterId: pl.characterId,
+        personality: pl.personality,
+        dialogueLockTimer: +pl.dialogueLockTimer.toFixed(2),
         isAdmin: Boolean(pl.isAdmin),
         color: pl.color,
         x: Math.round(pl.x),
@@ -3424,7 +3840,7 @@ class BinZombieGame {
       seenIds.add(sp.id);
       let pl = this.players.get(sp.id);
       if (!pl) {
-        pl = this.createPlayerEntity(sp.id, sp.name, this.players.size, sp.x, sp.y);
+        pl = this.createPlayerEntity(sp.id, sp.name, this.players.size, sp.x, sp.y, sp.characterId);
         this.players.set(sp.id, pl);
       }
       if (sp.id === this.net.clientId) {
@@ -3442,6 +3858,9 @@ class BinZombieGame {
       }
       Object.assign(pl, {
         name: sp.name,
+        characterId: sp.characterId || pl.characterId,
+        personality: sp.personality || pl.personality,
+        dialogueLockTimer: sp.dialogueLockTimer || 0,
         isAdmin: Boolean(sp.isAdmin),
         color: sp.color,
         x: sp.x,
@@ -3524,6 +3943,12 @@ class BinZombieGame {
       const sid = p.skillSlots[slotIdx];
       const sDef = sid ? SKILL_DEFS[sid] : null;
       const st = sid ? p.skillState[sid] : null;
+      const touchButton = document.getElementById(`touch-skill-${slotIdx}`);
+      if (touchButton) {
+        touchButton.textContent = sDef ? sDef.icon : '➕';
+        touchButton.title = sDef ? `${slotKeys[slotIdx]} · ${sDef.name}` : `${slotKeys[slotIdx]} · Chọn kỹ năng`;
+        touchButton.setAttribute('aria-label', sDef ? `Dùng ${sDef.name}` : `Chọn kỹ năng cho ô ${slotKeys[slotIdx]}`);
+      }
       const div = document.createElement('div');
       div.id = `skill-slot-${slotIdx}`;
       div.className = `skill-slot ${!sDef ? 'locked' : 'ready'}`;
@@ -3600,7 +4025,7 @@ class BinZombieGame {
 
     if (this.zone === 'sanctuary') {
       missionBannerEl.className = 'mission-banner portal';
-      missionBannerEl.textContent = `🛡️ TRẠM TIẾP TẾ: Gặp Kael (Rèn), Vex (Ép %) hoặc Mira (Giáp/Ăn) [G / Click], xong qua Cổng Ra vào Đợt ${this.wave + 1}`;
+      missionBannerEl.textContent = `🛡️ TRẠM TIẾP TẾ: Rhea bán súng ngẫu nhiên theo đợt · BenRock giải đáp · Kael, Vex và Mira hỗ trợ. Nhấn [G] / chạm 🛒 để giao dịch, rồi qua cổng vào đợt ${this.wave + 1}.`;
       missionBannerEl.classList.remove('hidden');
     } else if (this.portal) {
       missionBannerEl.className = 'mission-banner portal';
@@ -3630,7 +4055,7 @@ class BinZombieGame {
     }
 
     const pills = [];
-    pills.push(`🔫 Kho: ${p.unlockedWeapons.size}/50 [B]`);
+    pills.push(`🔫 Kho: ${p.unlockedWeapons.size}/${WEAPON_CATALOG.length} [B]`);
     if (p.overdriveTimer > 0) pills.push(`⚡ OVERDRIVE ${p.overdriveTimer.toFixed(1)}s`);
     if (p.passives.chainLightning > 0) pills.push(`🌩️ Sét Lv${p.passives.chainLightning}`);
     if (p.passives.cryo > 0) pills.push(`❄️ Băng Lv${p.passives.cryo}`);
@@ -3771,7 +4196,35 @@ class BinZombieGame {
       ctx.save();
       ctx.translate(npc.x, npc.y);
 
-      if (npc.id === 'gunsmith') {
+      if (npc.id === 'weapon_dealer') {
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.18)';
+        ctx.fillRect(-63, 10, 38, 24);
+        ctx.strokeStyle = '#f472b6';
+        ctx.strokeRect(-63, 10, 38, 24);
+        ctx.fillStyle = '#7f1d45';
+        ctx.fillRect(-57, 15, 26, 5);
+        ctx.fillStyle = '#f9a8d4';
+        ctx.fillRect(-50, 22, 12, 3);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(31, -17, 30, 18);
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(37, -13, 18, 5);
+      } else if (npc.id === 'benrock') {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+        ctx.beginPath();
+        ctx.arc(0, 22, 52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-56, 12, 28, 17);
+        ctx.strokeStyle = '#fde047';
+        ctx.strokeRect(-56, 12, 28, 17);
+        ctx.fillStyle = '#84cc16';
+        ctx.fillRect(-48, 3, 11, 12);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(-42.5, 3, 7, Math.PI, 0);
+        ctx.fill();
+      } else if (npc.id === 'gunsmith') {
         const fg = ctx.createRadialGradient(-36, 18, 4, -36, 18, 56);
         fg.addColorStop(0, 'rgba(251, 146, 60, 0.42)');
         fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
@@ -3828,7 +4281,7 @@ class BinZombieGame {
       ctx.fillText(npc.name, 0, -npc.r - 16);
       ctx.font = '700 12px "Segoe UI", sans-serif';
       ctx.fillStyle = isNear ? '#fde047' : '#94a3b8';
-      ctx.fillText(isNear ? '👉 Nhấn [G] hoặc Click để mở' : 'Click hoặc lại gần', 0, npc.r + 20);
+      ctx.fillText(isNear ? (npc.id === 'benrock' ? '👉 Nhấn [G] để trò chuyện' : '👉 Nhấn [G] hoặc Click để mở') : 'Click hoặc lại gần', 0, npc.r + 20);
       ctx.restore();
     }
   }
@@ -3871,19 +4324,21 @@ class BinZombieGame {
         }
         ctx.stroke();
 
-        // Data-bus circuit conduits leading from Cyber Core center to E & S gates
+        // Làn dẫn luồng hàng nối từ bến trung tâm tới các cổng phía đông và nam.
         ctx.save();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.34)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([24, 20]);
         ctx.beginPath();
         ctx.moveTo(cx + 210, cy);
         ctx.lineTo(sec.x1 - 30, cy);
         ctx.moveTo(cx, cy + 210);
         ctx.lineTo(cx, sec.y1 - 30);
         ctx.stroke();
+        ctx.setLineDash([]);
         const pulsePos = (tNow * 240) % 900;
-        ctx.fillStyle = '#7dd3fc';
-        ctx.shadowColor = '#38bdf8';
+        ctx.fillStyle = '#fde047';
+        ctx.shadowColor = '#facc15';
         ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.arc(cx + 220 + pulsePos, cy, 5, 0, Math.PI * 2);
@@ -3911,7 +4366,7 @@ class BinZombieGame {
         ctx.stroke();
         ctx.restore();
       } else if (sec.id === 'magma') {
-        // Staggered dark basalt foundry slabs + glowing molten core aura
+        // Mặt đường phố nứt vỡ và ánh lửa lan từ tâm khu dân cư.
         const slabW = 180;
         const slabH = 120;
         ctx.strokeStyle = 'rgba(249, 115, 22, 0.13)';
@@ -3937,9 +4392,9 @@ class BinZombieGame {
         ctx.arc(cx, cy, 320, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Void Ruins: Deep starfield flecks + concentric ancient temple rings
+        // Quảng trường lát đá với vòng hoa văn dẫn tới cung điện.
         const tile = 200;
-        ctx.strokeStyle = 'rgba(192, 132, 252, 0.09)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.12)';
         ctx.lineWidth = 1;
         for (let x = Math.max(sec.x0, Math.floor(vx0 / tile) * tile); x < sx1; x += tile) {
           for (let y = Math.max(sec.y0, Math.floor(vy0 / tile) * tile); y < sy1; y += tile) {
@@ -3947,8 +4402,8 @@ class BinZombieGame {
           }
         }
         const vGrad = ctx.createRadialGradient(cx, cy, 15, cx, cy, 340);
-        vGrad.addColorStop(0, 'rgba(192, 132, 252, 0.22)');
-        vGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+        vGrad.addColorStop(0, 'rgba(250, 204, 21, 0.16)');
+        vGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
         ctx.fillStyle = vGrad;
         ctx.beginPath();
         ctx.arc(cx, cy, 340, 0, Math.PI * 2);
@@ -3988,11 +4443,16 @@ class BinZombieGame {
           this.drawPolygon(ctx, 0, 0, 8, 175, 0);
           ctx.stroke();
         } else if (sec.id === 'void') {
-          ctx.rotate(tNow * 0.4);
-          ctx.strokeStyle = 'rgba(192, 132, 252, 0.30)';
-          ctx.strokeRect(-145, -145, 290, 290);
-          ctx.rotate(Math.PI / 4);
-          ctx.strokeRect(-145, -145, 290, 290);
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 150, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = '56px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
+          ctx.fillText('♛', 0, 2);
         }
         ctx.restore();
 
@@ -4025,17 +4485,17 @@ class BinZombieGame {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-        ctx.fillText('H', 0, 2);
+        ctx.fillText('⚓', 0, 2);
       } else if (pr.kind === 'cyber_vent' || pr.kind === 'circuit_node') {
         ctx.translate(pr.x, pr.y);
         ctx.rotate(pr.rot);
-        ctx.fillStyle = '#0c1c36';
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+        ctx.fillStyle = pr.kind === 'cyber_vent' ? '#713f12' : '#1e293b';
+        ctx.strokeStyle = pr.kind === 'cyber_vent' ? 'rgba(250, 204, 21, 0.48)' : 'rgba(56, 189, 248, 0.32)';
         ctx.lineWidth = 1.5;
         ctx.fillRect(-pr.w / 2, -pr.h / 2, pr.w, pr.h);
         ctx.strokeRect(-pr.w / 2, -pr.h / 2, pr.w, pr.h);
         if (pr.kind === 'cyber_vent') {
-          ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.48)';
           for (let lx = -pr.w / 2 + 8; lx < pr.w / 2 - 4; lx += 8) {
             ctx.beginPath();
             ctx.moveTo(lx, -pr.h / 2 + 5);
@@ -4131,20 +4591,24 @@ class BinZombieGame {
       } else if (pr.kind === 'rune_circle') {
         ctx.translate(pr.x, pr.y);
         ctx.rotate(tNow * pr.speed + pr.phase);
-        ctx.strokeStyle = 'rgba(192, 132, 252, 0.30)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.34)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
         ctx.stroke();
-        this.drawPolygon(ctx, 0, 0, 3, pr.r * 0.82, 0);
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r * 0.72, 0, Math.PI * 2);
         ctx.stroke();
-        this.drawPolygon(ctx, 0, 0, 3, pr.r * 0.82, Math.PI);
-        ctx.stroke();
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.62)';
+        ctx.fillText('♛', 0, 1);
       } else if (pr.kind === 'ruin_stone') {
         ctx.translate(pr.x, pr.y);
         ctx.rotate(pr.rot);
-        ctx.fillStyle = 'rgba(34, 16, 56, 0.72)';
-        ctx.strokeStyle = 'rgba(192, 132, 252, 0.28)';
+        ctx.fillStyle = 'rgba(71, 58, 43, 0.76)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.3)';
         ctx.lineWidth = 2;
         ctx.fillRect(-pr.w / 2, -pr.h / 2, pr.w, pr.h);
         ctx.strokeRect(-pr.w / 2, -pr.h / 2, pr.w, pr.h);
@@ -4153,8 +4617,8 @@ class BinZombieGame {
         for (const sh of pr.shards) {
           ctx.save();
           ctx.rotate(sh.ang);
-          ctx.fillStyle = 'rgba(192, 132, 252, 0.38)';
-          ctx.strokeStyle = '#e879f9';
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
+          ctx.strokeStyle = '#fcd34d';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
           ctx.moveTo(0, -sh.w / 2);
@@ -4169,7 +4633,7 @@ class BinZombieGame {
         const ox = Math.cos(tNow * pr.speed + pr.phase) * 18;
         const oy = Math.sin(tNow * pr.speed * 1.2 + pr.phase) * 18;
         const alpha = 0.25 + 0.65 * Math.abs(Math.sin(tNow * 2 + pr.phase));
-        ctx.fillStyle = `rgba(232, 121, 249, ${alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(253, 224, 71, ${alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(pr.x + ox, pr.y + oy, pr.r, 0, Math.PI * 2);
         ctx.fill();
@@ -4825,13 +5289,21 @@ class BinZombieGame {
       ctx.arc(0, 0, pl.radius, 0, Math.PI * 2);
       ctx.fill();
 
+      const character = CHARACTER_ROSTER.find((entry) => entry.id === pl.characterId);
+      ctx.shadowBlur = 0;
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(character?.icon || '•', 0, 0);
+
       ctx.fillStyle = '#e0f2fe';
       ctx.beginPath();
       ctx.arc(6, 0, 7.5, -Math.PI / 2.2, Math.PI / 2.2);
       ctx.fill();
       ctx.restore();
 
-      if (this.players.size > 1) {
+      if (this.players.size > 1 || pl.id === this.player.id) {
         ctx.font = '800 12px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = pl.color;

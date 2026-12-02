@@ -3,6 +3,7 @@ import {
   WEAPON_DEFS,
   SKILL_CATALOG,
   SKILL_DEFS,
+  CHARACTER_ROSTER,
   ZOMBIE_SPECIES,
   ZOMBIE_BOSS_DEF,
   getActiveZombiePool,
@@ -13,6 +14,7 @@ export {
   WEAPON_DEFS,
   SKILL_CATALOG,
   SKILL_DEFS,
+  CHARACTER_ROSTER,
   ZOMBIE_SPECIES,
   ZOMBIE_BOSS_DEF,
   getActiveZombiePool,
@@ -26,8 +28,8 @@ export const SANCTUARY_HEIGHT = 760;
 export const SECTOR_ZONES = [
   {
     id: 'cyber',
-    name: 'KHU 1: CYBER CORE',
-    shortName: 'CYBER CORE',
+    name: 'KHU 1: CẢNG TÂY AKLOVIC',
+    shortName: 'CẢNG TÂY AKLOVIC',
     x0: 0,
     y0: 0,
     x1: 2400,
@@ -38,13 +40,13 @@ export const SECTOR_ZONES = [
     accent: '#38bdf8',
     secondaryAccent: '#818cf8',
     pillarColor: '#112240',
-    emblem: 'SECTOR-01 // CYBER CORE',
-    perkHint: 'Bệ Tăng Tốc Cyber (+Tốc chạy)',
+    emblem: 'AKLOVIC // BẾN CẢNG PHÍA TÂY',
+    perkHint: 'Đường băng cảng (+Tốc chạy)',
   },
   {
     id: 'biolab',
-    name: 'KHU 2: PHÒNG THÍ NGHIỆM SINH HỌC',
-    shortName: 'BIO-HAZARD LAB',
+    name: 'KHU 2: VIỆN NGHIÊN CỨU BENROCK',
+    shortName: 'VIỆN BENROCK',
     x0: 2400,
     y0: 0,
     x1: 4800,
@@ -55,13 +57,13 @@ export const SECTOR_ZONES = [
     accent: '#4ade80',
     secondaryAccent: '#facc15',
     pillarColor: '#0f2b22',
-    emblem: 'SECTOR-02 // BIO-HAZARD LAB',
-    perkHint: 'Bể Sinh Học & Thùng Axit Tự Nhiên',
+    emblem: 'AKLOVIC // VIỆN NGHIÊN CỨU BENROCK',
+    perkHint: 'Bể chất nhầy đột biến',
   },
   {
     id: 'magma',
-    name: 'KHU 3: HẦM LÒ DUNG NHAM',
-    shortName: 'MAGMA FOUNDRY',
+    name: 'KHU 3: PHỐ CHÁY AKLOVIC',
+    shortName: 'PHỐ CHÁY',
     x0: 0,
     y0: 2400,
     x1: 2400,
@@ -72,13 +74,13 @@ export const SECTOR_ZONES = [
     accent: '#f97316',
     secondaryAccent: '#fde047',
     pillarColor: '#2d120e',
-    emblem: 'SECTOR-03 // MAGMA FOUNDRY',
-    perkHint: 'Hồ Dung Nham & Nhiều Thùng Thuốc Nổ',
+    emblem: 'AKLOVIC // PHỐ CHÁY',
+    perkHint: 'Hố lửa và thùng nhiên liệu',
   },
   {
     id: 'void',
-    name: 'KHU 4: THÁNH ĐỊA HƯ KHÔNG',
-    shortName: 'VOID RUINS',
+    name: 'KHU 4: THÀNH NỘI HOÀNG GIA',
+    shortName: 'THÀNH NỘI HOÀNG GIA',
     x0: 2400,
     y0: 2400,
     x1: 4800,
@@ -89,8 +91,8 @@ export const SECTOR_ZONES = [
     accent: '#c084fc',
     secondaryAccent: '#f472b6',
     pillarColor: '#221038',
-    emblem: 'SECTOR-04 // VOID RUINS',
-    perkHint: 'Vòng Cổ Ngữ & Bệ Dịch Chuyển Tức Thời',
+    emblem: 'AKLOVIC // THÀNH NỘI HOÀNG GIA',
+    perkHint: 'Di tích hoàng gia và cổng dịch chuyển',
   },
 ];
 
@@ -492,12 +494,58 @@ function equipWeaponIntoPlayer(player, wepId) {
   }
 }
 
+export function getWeaponMarketItems(player, wave, zoneId) {
+  const zoneIndex = Math.max(0, ['cyber', 'biolab', 'magma', 'void'].indexOf(zoneId));
+  const waveTierCap = Math.min(10, 1 + Math.floor(Math.max(0, wave - 1) / 4));
+  const zoneTierCap = Math.min(10, 1 + zoneIndex * 3);
+  const tierCap = Math.min(waveTierCap, zoneTierCap);
+  const tierPrices = [0, 140, 360, 820, 1800, 4200, 11000, 30000, 95000, 280000, 1000000];
+  const eligible = WEAPON_CATALOG.filter(
+    (weapon) => weapon.tier <= tierCap && !player.unlockedWeapons.has(weapon.id)
+  );
+  if (eligible.length === 0) {
+    return [{
+      id: 'market_stock_empty',
+      icon: '📦',
+      name: 'Đang kiểm kê kho vũ khí',
+      stat: `Tất cả súng cấp ${tierCap} đã được mở khóa. Hãy quay lại ở đợt sau.`,
+      cost: 0,
+      disabled: true,
+      apply: () => {},
+    }];
+  }
+
+  // Stable per player/wave/zone so the co-op host and clients see the same stock.
+  const seedText = `${player.id}:${wave}:${zoneId}`;
+  let seed = 2166136261;
+  for (let i = 0; i < seedText.length; i++) seed = Math.imul(seed ^ seedText.charCodeAt(i), 16777619) >>> 0;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const stock = [...eligible];
+  for (let i = stock.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [stock[i], stock[j]] = [stock[j], stock[i]];
+  }
+
+  return stock.slice(0, 5).map((weapon) => ({
+    id: `market_${weapon.id}`,
+    weaponId: weapon.id,
+    icon: weapon.effect === 'burn' ? '🔥' : weapon.effect === 'cryo' ? '❄️' : weapon.effect === 'shock' ? '⚡' : '🔫',
+    name: weapon.name,
+    stat: `T${weapon.tier} · ${weapon.category} · ${weapon.damage} sát thương · ${weapon.shortDesc}`,
+    cost: tierPrices[weapon.tier],
+    apply: () => equipWeaponIntoPlayer(player, weapon.id),
+  }));
+}
+
 export function buildUpgradeChoices(player, wave) {
   const pool = [];
-  const tierCap = Math.min(5, 1 + Math.floor(wave / 3));
-  const tierLabels = ['', 'rare', 'rare', 'epic', 'epic', 'legendary'];
+  const tierCap = Math.min(10, 1 + Math.floor(Math.max(0, wave - 1) / 4));
+  const tierLabels = ['', 'rare', 'rare', 'epic', 'epic', 'legendary', 'legendary', 'legendary', 'legendary', 'legendary', 'legendary'];
 
-  // 1. Unlockable Weapons from the 50-gun catalog
+  // 1. Unlockable Weapons from the 150-gun catalog
   const lockedWeapons = WEAPON_CATALOG.filter(
     (w) => !player.unlockedWeapons.has(w.id) && w.tier <= tierCap
   );
@@ -508,7 +556,7 @@ export function buildUpgradeChoices(player, wave) {
       pool.push({
         id: `unlock_wep_${w.id}`,
         rarity: tierLabels[w.tier] || 'rare',
-        category: `VŨ KHÍ #${w.index}/50 (${w.category} · T${w.tier})`,
+        category: `VŨ KHÍ #${w.index}/${WEAPON_CATALOG.length} (${w.category} · T${w.tier})`,
         icon: '🔫',
         title: w.name,
         desc: `${w.shortDesc}. (${hasEmptySlot ? 'Tự lắp vào ô trống' : 'Lắp vào ô đang cầm, súng cũ lưu ở Kho [B]'}).`,
@@ -518,10 +566,12 @@ export function buildUpgradeChoices(player, wave) {
     }
   }
 
-  // 2. 10 Skills with strict 4-slot cap (SPACE, Q, E, R)
+  // 2. 150 Skills with strict 4-slot cap (SPACE, Q, E, R)
   const slotKeys = ['SPACE', 'Q', 'E', 'R'];
   const emptySkillIdx = player.skillSlots.indexOf(null);
-  const unequippedSkills = SKILL_CATALOG.filter((s) => !player.skillSlots.includes(s.id));
+  const unequippedSkills = SKILL_CATALOG.filter(
+    (s) => !player.skillSlots.includes(s.id) && (!s.tier || s.tier <= tierCap)
+  );
 
   if (unequippedSkills.length > 0) {
     const sk = unequippedSkills[Math.floor(Math.random() * unequippedSkills.length)];
@@ -744,7 +794,7 @@ export function applyAdminLoadout(player) {
   player.bonusPellets = 3;
   player.bonusPierce = 6;
   player.speedMult = 1.55;
-  player.coins = 99999;
+  player.coins = 1_000_000;
 
   // All passives maxed
   player.passives = {
@@ -754,7 +804,7 @@ export function applyAdminLoadout(player) {
     vampiric: 5,
   };
 
-  // Unlock all 50 weapons & max mag ammo
+  // Unlock all catalog weapons & max mag ammo
   for (const w of WEAPON_CATALOG) {
     player.unlockedWeapons.add(w.id);
     player.weaponLevels[w.id] = 10;
@@ -764,7 +814,7 @@ export function applyAdminLoadout(player) {
   player.activeSlot = 0;
   player.activeWeaponId = player.weaponSlots[0];
 
-  // Unlock all 10 skills at Lv.5 with ultra-fast cooldowns & equip 4 into dock
+  // Unlock all catalog skills at Lv.5 with ultra-fast cooldowns & equip 4 into dock
   for (const sk of SKILL_CATALOG) {
     player.skillState[sk.id] = {
       level: 5,

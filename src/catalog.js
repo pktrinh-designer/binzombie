@@ -1,4 +1,4 @@
-// 50 Weapons, 10 Active Skills, and 40 Evolving Zombie Species for BINZOMBIE
+// 150 weapons, 150 active skills, and 40 evolving zombie species for BINZOMBIE
 
 const RAW_WEAPONS = [
   // --- TIER 1 (Starter & Light Weapons: 1-10) ---
@@ -62,6 +62,48 @@ const RAW_WEAPONS = [
   ['apocalypse_core', 'Apocalypse Core', 'Launcher', 5, '#ffffff', 135, 0.52, 1040, 2, 0.06, 1, 145, 12, 1.3, 320, 8, 28, false, 'burn', 'Vũ khí tối thượng bắn 2 lõi nổ tận thế'],
 ];
 
+// 100 additional weapons: 20 distinct designs across tiers 6–10.
+const EXTRA_WEAPON_NAMES = [
+  'Harbor Warden', 'Greenwake', 'BenRock Prototype', 'Quarantine Bell', 'Emberline',
+  'Royal Decree', 'Westwind', 'Aklovic Breaker', 'Slime Eater', 'Cinder Marshal',
+  'Moonlit Anchor', 'Glass Tempest', 'Black Buoy', 'Dawn Patrol', 'Iron Regent',
+  'Tide Splitter', 'Last Lighthouse', 'Crownfall', 'Deep Current', 'Beacon Zero',
+];
+const EXTRA_WEAPON_STYLES = [
+  { category: 'AR', rate: 0.15 }, { category: 'SMG', rate: 0.095 },
+  { category: 'SG', rate: 0.48 }, { category: 'Sniper', rate: 0.58 },
+  { category: 'Tesla', rate: 0.22 }, { category: 'Cryo', rate: 0.24 },
+  { category: 'Pyro', rate: 0.2 }, { category: 'Launcher', rate: 0.46 },
+  { category: 'Minigun', rate: 0.075 }, { category: 'Rail', rate: 0.54 },
+];
+const EXTRA_WEAPON_COLORS = ['#38bdf8', '#2dd4bf', '#fb923c', '#c084fc', '#67e8f9'];
+
+for (let i = 0; i < 100; i++) {
+  const tier = 6 + Math.floor(i / 20);
+  const model = i % 20;
+  const styleIndex = model % EXTRA_WEAPON_STYLES.length;
+  const style = EXTRA_WEAPON_STYLES[styleIndex];
+  const scale = tier - 5;
+  const damage = 33 + scale * 15 + (model % 5) * 4;
+  const pellets = styleIndex === 2 ? 6 + Math.floor(scale / 2) : styleIndex === 8 ? 2 : 1;
+  const pierce = styleIndex === 3 || styleIndex === 9 ? scale : styleIndex === 0 ? Math.floor(scale / 2) : 0;
+  const splash = styleIndex === 7 ? 34 + tier * 7 : styleIndex === 2 ? 0 : styleIndex === 9 ? 24 : 0;
+  const magazine = styleIndex === 8 ? 70 + scale * 8 : styleIndex === 2 ? 6 + scale : styleIndex === 3 || styleIndex === 9 ? 5 : 28 + scale * 4;
+  const effect = styleIndex === 4 ? 'shock' : styleIndex === 5 ? 'cryo' : styleIndex === 6 ? 'burn' : styleIndex === 7 ? 'acid' : null;
+  RAW_WEAPONS.push([
+    `aklovic_arm_${String(i + 1).padStart(3, '0')}`,
+    `${EXTRA_WEAPON_NAMES[model]} Mk-${tier}`,
+    style.category, tier, EXTRA_WEAPON_COLORS[scale - 1], damage,
+    +(style.rate * (1 - (scale - 1) * 0.025) * (1 + (model % 3) * 0.04)).toFixed(3),
+    1080 + tier * 62 + (model % 4) * 35, pellets,
+    styleIndex === 2 ? 0.26 : styleIndex === 1 || styleIndex === 8 ? 0.09 : 0.035,
+    pierce, splash, magazine, +(1.05 + (model % 4) * 0.12).toFixed(2),
+    82 + tier * 12, 4 + (model % 4), 16 + Math.floor(tier / 2),
+    styleIndex === 5 || styleIndex === 9, effect,
+    `Vũ khí tiếp tế AKLOVIC cấp ${tier}, thiết kế ${model + 1}/20.`,
+  ]);
+}
+
 export const WEAPON_CATALOG = RAW_WEAPONS.map((w, idx) => ({
   id: w[0],
   index: idx + 1,
@@ -102,7 +144,80 @@ export const SKILL_CATALOG = [
   { id: 'med_beacon', name: 'Trạm Nano', icon: '💉', cooldown: 16, desc: 'Thả trạm hồi phục Nano tồn tại 6s, liên tục hồi máu và nạp giáp cho cả đội.' },
 ];
 
+const EXTRA_SKILL_FAMILIES = [
+  { effect: 'dash', name: 'Lướt Tia Chớp', icon: '⚡', cooldown: 8, damage: 28, radius: 115, duration: 0.2, desc: 'Lướt né đòn và gây sát thương khi băng qua kẻ địch.' },
+  { effect: 'emp', name: 'Xung Phá Sóng', icon: '💥', cooldown: 12, damage: 72, radius: 220, duration: 1.4, desc: 'Gây sát thương điện, choáng diện rộng và dọn đạn địch.' },
+  { effect: 'turret', name: 'Tháp Canh Aklovic', icon: '🤖', cooldown: 18, damage: 22, radius: 0, duration: 10, desc: 'Đặt một tháp tự động bắn zombie gần nhất.' },
+  { effect: 'orbital', name: 'Pháo Hiệu Hoàng Gia', icon: '☄️', cooldown: 19, damage: 100, radius: 115, duration: 0, desc: 'Gọi các tia pháo quỹ đạo xuống điểm ngắm.' },
+  { effect: 'blackhole', name: 'Hố Triều Hắc Ám', icon: '🌀', cooldown: 17, damage: 62, radius: 190, duration: 3, desc: 'Tạo vùng hút và nghiền nát zombie tại điểm ngắm.' },
+  { effect: 'blade_storm', name: 'Bão Lưỡi Cưa', icon: '⚔️', cooldown: 15, damage: 34, radius: 108, duration: 4, desc: 'Triệu hồi lưỡi năng lượng xoay quanh người.' },
+  { effect: 'cryo_nova', name: 'Sương Giá Biển Tây', icon: '❄️', cooldown: 16, damage: 58, radius: 270, duration: 2.5, desc: 'Đóng băng, làm chậm và gây sát thương quanh người.' },
+  { effect: 'hellfire_ring', name: 'Vòng Lửa Aklo', icon: '🔥', cooldown: 14, damage: 90, radius: 215, duration: 4, desc: 'Thiêu đốt và đẩy lùi bầy zombie quanh người.' },
+  { effect: 'chrono_field', name: 'Màn Chậm Thời Gian', icon: '⏳', cooldown: 20, damage: 0, radius: 320, duration: 4, desc: 'Làm chậm chiến trường và tăng nhịp chiến đấu.' },
+  { effect: 'med_beacon', name: 'Tổ Ong Y Tế', icon: '💉', cooldown: 21, damage: 0, radius: 145, duration: 6, desc: 'Tạo vùng hồi máu và giáp cho đồng đội.' },
+  { effect: 'shield_burst', name: 'Khiên Xung Kích', icon: '🛡️', cooldown: 16, damage: 24, radius: 180, duration: 2, desc: 'Nạp giáp và đẩy lùi zombie ở cự ly gần.' },
+  { effect: 'chain_surge', name: 'Tia Điện Dây Chuyền', icon: '🔗', cooldown: 13, damage: 58, radius: 265, duration: 0, desc: 'Điện giật lần lượt nhiều zombie gần điểm ngắm.' },
+  { effect: 'pulse_heal', name: 'Xung Hồi Phục', icon: '💚', cooldown: 18, damage: 0, healing: 54, radius: 250, duration: 0, desc: 'Hồi máu tức thời cho cả đội trong vùng.' },
+  { effect: 'overdrive', name: 'Động Cơ Quá Tải', icon: '🚀', cooldown: 20, damage: 32, radius: 0, duration: 5, desc: 'Tăng tốc chạy, tốc bắn và tạo xung đẩy lùi.' },
+];
+
+for (let familyIndex = 0; familyIndex < EXTRA_SKILL_FAMILIES.length; familyIndex++) {
+  const family = EXTRA_SKILL_FAMILIES[familyIndex];
+  for (let rank = 1; rank <= 10; rank++) {
+    const sequence = familyIndex * 10 + rank;
+    const multiplier = +(0.7 + rank * 0.13).toFixed(2);
+    const damage = Math.round(family.damage * multiplier);
+    const radius = Math.round(family.radius * (0.78 + rank * 0.055));
+    const duration = +(family.duration * (0.72 + rank * 0.055)).toFixed(1);
+    const healing = family.healing ? Math.round(family.healing * multiplier) : 0;
+    const cooldown = Math.max(5, +(family.cooldown - rank * 0.35).toFixed(1));
+    SKILL_CATALOG.push({
+      id: `skill_${String(sequence).padStart(3, '0')}`,
+      name: `${family.name} Bậc ${rank}`,
+      icon: family.icon,
+      effect: family.effect,
+      rank,
+      tier: rank,
+      cooldown,
+      damage,
+      healing,
+      radius,
+      duration,
+      power: multiplier,
+      strikes: 2 + Math.ceil(rank / 2),
+      desc: `${family.desc} Chỉ số bậc ${rank}: ${damage ? `${damage} sát thương, ` : ''}${healing ? `${healing} hồi máu, ` : ''}${radius ? `bán kính ${radius}, ` : ''}${duration ? `thời lượng ${duration}s, ` : ''}hồi chiêu ${cooldown}s.`,
+    });
+  }
+}
+
 export const SKILL_DEFS = Object.fromEntries(SKILL_CATALOG.map((s) => [s.id, s]));
+
+const CHARACTER_ROWS = [
+  ['bamin', 'BaMin', 'nam', '🧭', '#38bdf8', 'Bình tĩnh, luôn dẫn đường cho cả đội.', 'Cựu hoa tiêu bến cảng, thuộc từng con phố phía tây.', 'Bước Chân Gió Biển', { speedMult: 1.1 }, 'skill_001'],
+  ['jesas', 'Jesas', 'nam', '🧪', '#34d399', 'Tò mò và hay đùa ngay cả lúc nguy cấp.', 'Từng phụ BenRock chế tạo lõi điện chống nhiễm.', 'Mạch Điện Tỉnh Táo', { critChance: 0.09 }, 'skill_011'],
+  ['monkeytype', 'MonkeyType', 'nam', '⌨️', '#f59e0b', 'Nhanh trí, nói nhanh và phản ứng còn nhanh hơn.', 'Chuyên viên liên lạc, sửa radio bằng bất cứ thứ gì nhặt được.', 'Thao Tác Siêu Tốc', { fireRateMult: 0.92 }, 'skill_021'],
+  ['gongcha', 'GongCha', 'nam', '🎯', '#a78bfa', 'Ít nói, quan sát kỹ trước khi hành động.', 'Xạ thủ canh gác ngọn hải đăng khi đàn xác sống tràn tới.', 'Mắt Hải Đăng', { critChance: 0.07, bulletSpeedMult: 1.1 }, 'skill_031'],
+  ['bigman', 'BigMan', 'nam', '🛡️', '#fb923c', 'Vui tính, luôn đứng chắn trước đồng đội.', 'Kỹ sư cầu cảng với bộ giáp tự hàn từ thép tàu.', 'Khung Thép Cảng', { maxHp: 25 }, 'skill_041'],
+  ['gohan', 'GoHan', 'nam', '⚔️', '#f43f5e', 'Quyết đoán, không bỏ lại ai phía sau.', 'Cựu đội trưởng cứu hộ của thành phố AKLOVIC.', 'Đường Kiếm Cứu Hộ', { damageMult: 1.07 }, 'skill_051'],
+  ['ginechi', 'Ginechi', 'nam', '❄️', '#67e8f9', 'Kiên nhẫn và rất giỏi giữ bình tĩnh.', 'Nhà khí tượng học, tận dụng sương lạnh làm chậm bầy đàn.', 'Hơi Lạnh Kỷ Luật', { reloadMult: 0.9 }, 'skill_061'],
+  ['moonnice', 'MoonNice', 'nam', '🔥', '#e879f9', 'Lạc quan, thường biến sợ hãi thành quyết tâm.', 'Người giữ lò sưởi của khu tị nạn phía nam.', 'Ánh Lửa Hy Vọng', { maxShield: 18 }, 'skill_071'],
+  ['glokvic', 'Glokvic', 'nam', '⏳', '#94a3b8', 'Nghiêm nghị, tính toán mọi đường lui.', 'Kỹ thuật viên đồng hồ đã giúp BenRock hiệu chỉnh máy chiến đấu.', 'Nhịp Độ Chính Xác', { speedMult: 1.05, damageMult: 1.04 }, 'skill_081'],
+  ['tsukiko', 'Tsukiko', 'nữ', '🌙', '#c084fc', 'Trầm lặng, giàu lòng trắc ẩn.', 'Bác sĩ trực đêm đầu tiên phát hiện chất nhầy biết cử động.', 'Y Thuật Ánh Trăng', { maxHp: 15 }, 'skill_091'],
+  ['aria', 'Aria', 'nữ', '🎼', '#22d3ee', 'Tự tin, truyền nhịp chiến đấu cho đội.', 'Nghệ sĩ đường phố dùng âm thanh để đánh lạc hướng zombie.', 'Nhịp Sóng Cộng Hưởng', { fireRateMult: 0.94 }, 'skill_101'],
+  ['freya', 'Freya', 'nữ', '🦅', '#4ade80', 'Táo bạo, thích tìm lối đi ít người chọn.', 'Trinh sát hoàng gia, biết mọi cổng phụ trong thành.', 'Mắt Chim Trinh Sát', { speedMult: 1.08, critChance: 0.03 }, 'skill_111'],
+  ['lyra', 'Lyra', 'nữ', '💚', '#86efac', 'Dịu dàng nhưng rất kiên cường.', 'Tình nguyện viên cứu trợ, luôn mang theo bộ sơ cứu.', 'Bàn Tay Cứu Hộ', { maxHp: 12, maxShield: 12 }, 'skill_121'],
+  ['elara', 'Elara', 'nữ', '🚀', '#f472b6', 'Năng động, thích thử nghiệm công nghệ mới.', 'Kỹ sư động cơ từng bảo trì tàu tuần tra ven biển.', 'Động Cơ Tinh Tú', { reloadMult: 0.92, magMult: 1.12 }, 'skill_131'],
+  ['charlotte', 'Charlotte', 'nữ', '🗡️', '#fda4af', 'Có kỷ luật, bảo vệ người yếu thế.', 'Đội phó cận vệ đã đưa dân thường tới trạm tiếp tế.', 'Lưỡi Kiếm Hộ Vệ', { damageMult: 1.06, maxHp: 8 }, 'skill_032'],
+  ['genevieve', 'Genevieve', 'nữ', '📚', '#fde047', 'Sáng suốt, luôn hỏi vì sao trước khi bấm nút.', 'Nhà nghiên cứu đã giải mã nhật ký thí nghiệm của BenRock.', 'Công Thức Sinh Tồn', { damageMult: 1.04, critChance: 0.04 }, 'skill_052'],
+  ['luna', 'Luna', 'nữ', '✨', '#818cf8', 'Mơ mộng, nhưng luôn nhớ lời hứa với đội.', 'Phi công cứu hộ mất tàu trong đêm thành phố bốc cháy.', 'Vệt Sao Dẫn Lối', { speedMult: 1.06, magMult: 1.08 }, 'skill_062'],
+  ['nia', 'Nia', 'nữ', '🌱', '#a3e635', 'Gan dạ, tin rằng thành phố có thể hồi sinh.', 'Người làm vườn biến mái nhà trú ẩn thành vườn thuốc.', 'Mầm Sống Bền Bỉ', { maxHp: 10, maxShield: 16 }, 'skill_072'],
+];
+
+export const CHARACTER_ROSTER = CHARACTER_ROWS.map((row) => ({
+  id: row[0], name: row[1], gender: row[2], icon: row[3], color: row[4],
+  personality: row[5], biography: row[6], passiveName: row[7], passive: row[8],
+  starterSkillId: row[9],
+}));
 
 // --- 40 Evolving Zombie Species (rotates every 3 waves across 120+ waves!) ---
 const SPECIES_DATA = [

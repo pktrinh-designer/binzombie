@@ -2,8 +2,9 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BINZOMBIE // Endless Survival Co-op</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07111d" />
+  <title>BINZOMBIE // AKLOVIC Outbreak</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -69,7 +70,7 @@
           </div>
 
           <div class="hud-actions">
-            <button id="btn-arsenal" class="icon-btn" title="Kho 50 Vũ Khí (B)">🎒</button>
+            <button id="btn-arsenal" class="icon-btn" title="Kho 150 vũ khí và 150 kỹ năng (B)">🎒</button>
             <button id="btn-camera" class="icon-btn" title="Đổi góc nhìn (V)">🎥</button>
             <button id="btn-mute" class="icon-btn" title="Bật/Tắt âm thanh (M)">🔊</button>
             <button id="btn-pause" class="icon-btn" title="Tạm dừng (ESC / P)">⏸</button>
@@ -80,7 +81,7 @@
       <!-- Camera Mode & Current Zone Badges -->
       <div class="top-left-pills">
         <div id="camera-badge" class="camera-badge">🎥 Góc nhìn: Toàn cảnh [V]</div>
-        <div id="zone-badge" class="zone-badge">📍 KHU 1: CYBER CORE</div>
+        <div id="zone-badge" class="zone-badge">📍 KHU 1: CẢNG TÂY AKLOVIC</div>
         <div id="bloodlust-badge" class="bloodlust-badge hidden">🩸 CO-OP KHÁT MÁU</div>
       </div>
 
@@ -125,19 +126,50 @@
         <!-- Skills Dock -->
         <div class="skills-dock" id="skills-dock"></div>
       </div>
+      <div id="character-dialogue" class="character-dialogue hidden" aria-live="polite"></div>
+      <div id="touch-controls" class="touch-controls" aria-label="Điều khiển cảm ứng">
+        <div id="touch-move" class="touch-joystick" aria-label="Di chuyển">
+          <span class="joystick-ring"></span><span id="touch-move-knob" class="joystick-knob"></span>
+          <small>DI CHUYỂN</small>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-interact" class="touch-action touch-interact" aria-label="Tương tác">🛒</button>
+          <button id="touch-skill-0" class="touch-action touch-skill" aria-label="Dùng kỹ năng 1">⚡</button>
+          <button id="touch-skill-1" class="touch-action touch-skill" aria-label="Dùng kỹ năng 2">💥</button>
+          <button id="touch-skill-2" class="touch-action touch-skill" aria-label="Dùng kỹ năng 3">✦</button>
+          <button id="touch-skill-3" class="touch-action touch-skill" aria-label="Dùng kỹ năng 4">✧</button>
+          <button id="touch-fire" class="touch-action touch-fire" aria-label="Tự ngắm và bắn">BẮN</button>
+          <button id="touch-switch" class="touch-action touch-switch" aria-label="Đổi súng">🔫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story begins as soon as the game loads -->
+    <div id="screen-story" class="overlay-screen story-screen">
+      <div class="story-panel">
+        <div class="title-badge danger">HỒ SƠ THẢM HỌA · VƯƠNG QUỐC AKLOVIC</div>
+        <div class="story-kicker" id="story-kicker">BỜ BIỂN PHÍA TÂY · 02:17</div>
+        <h2 class="story-title" id="story-title">TÍN HIỆU TỪ HÒN ĐẢO</h2>
+        <p class="story-copy" id="story-copy"></p>
+        <div class="story-progress" id="story-progress"></div>
+        <div class="story-actions">
+          <button id="btn-story-skip" class="secondary-btn">BỎ QUA CỐT TRUYỆN</button>
+          <button id="btn-story-continue" class="primary-btn">TIẾP TỤC</button>
+        </div>
+      </div>
     </div>
 
     <!-- Start Screen -->
-    <div id="screen-start" class="overlay-screen">
+    <div id="screen-start" class="overlay-screen hidden">
       <div class="menu-panel">
-        <div class="title-badge">ENDLESS SURVIVAL CO-OP · 50 SÚNG · 4 KHU VỰC</div>
+        <div class="title-badge">AKLOVIC OUTBREAK · 150 SÚNG · 150 KỸ NĂNG</div>
         <h1 class="game-title">BIN<span>ZOMBIE</span></h1>
         <p class="game-subtitle">
-          Sinh tồn vô tận qua 113+ cấp độ &amp; 40 chủng loài zombie tiến hóa. Khám phá 4 khu chiến đấu, 50 loại vũ khí, 10 kỹ năng (tối đa 4 ô) và chế độ Co-op nhiều người!
+          Thành phố AKLOVIC sụp đổ sau thảm họa chất nhầy của BenRock. Chọn một chiến binh, giữ vững 4 khu vực và chiến đấu cùng bạn bè.
         </p>
 
         <div class="controls-grid">
-          <div class="ctrl-item"><kbd>W A S D</kbd><span>Di chuyển 4 Khu</span></div>
+          <div class="ctrl-item"><kbd>W A S D</kbd><span>Di chuyển · chạm để điều khiển trên điện thoại</span></div>
           <div class="ctrl-item"><kbd>Chuột / K</kbd><span>Ngắm &amp; Bắn</span></div>
           <div class="ctrl-item"><kbd>V / B</kbd><span>Góc nhìn / Kho Súng</span></div>
           <div class="ctrl-item"><kbd>1 - 4</kbd><span>Đổi vũ khí</span></div>
@@ -166,6 +198,20 @@
 
         <div class="best-record">
           Kỷ lục cá nhân: <strong id="start-highscore">0</strong> điểm · Đợt cao nhất: <strong id="start-bestwave">0</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Select one of the story's combat machines -->
+    <div id="screen-characters" class="overlay-screen hidden">
+      <div class="character-select-panel">
+        <div class="title-badge">MÁY CHIẾN ĐẤU CỦA BENROCK</div>
+        <h2>CHỌN CHIẾN BINH</h2>
+        <p class="game-subtitle">18 người sống sót, 18 nội tại và kỹ năng khởi đầu riêng. Bạn có thể mở thêm kỹ năng trong trận.</p>
+        <div id="character-grid" class="character-grid"></div>
+        <div class="character-select-footer">
+          <button id="btn-character-back" class="secondary-btn">← QUAY LẠI</button>
+          <button id="btn-character-confirm" class="primary-btn">BẮT ĐẦU CHIẾN ĐẤU</button>
         </div>
       </div>
     </div>
@@ -234,9 +280,9 @@
       <div class="shop-panel">
         <div class="shop-header">
           <div>
-            <span class="upgrade-tag" id="shop-npc-role">THỢ RÈN VŨ KHÍ</span>
-            <h2 id="shop-npc-name">KAEL // XƯỞNG SÚNG</h2>
-            <p id="shop-npc-desc">Nâng cấp thông số vũ khí bằng Vàng kiếm được từ chiến trường</p>
+            <span class="upgrade-tag" id="shop-npc-role">KHO VŨ KHÍ HẢI ĐĂNG</span>
+            <h2 id="shop-npc-name">RHEA VÂN // TIẾP TẾ SÚNG</h2>
+            <p id="shop-npc-desc">Kho hàng ngẫu nhiên, giới hạn theo khu vực và đợt hiện tại.</p>
           </div>
           <div class="shop-wallet">
             <small>TÀI KHOẢN</small>
@@ -253,18 +299,18 @@
       </div>
     </div>
 
-    <!-- Arsenal Modal (Browse & Equip 50 Weapons & 10 Skills into 4 Slots) -->
+    <!-- Arsenal Modal (Browse and equip weapons and skills into 4 slots) -->
     <div id="screen-arsenal" class="overlay-screen hidden">
       <div class="shop-panel arsenal-panel">
         <div class="shop-header">
           <div>
             <span class="upgrade-tag">KHO TRANG BỊ BINZOMBIE</span>
-            <h2 id="arsenal-title">50 VŨ KHÍ · LẮP VÀO Ô [1–4]</h2>
+            <h2 id="arsenal-title">150 VŨ KHÍ · LẮP VÀO Ô [1–4]</h2>
             <p id="arsenal-subtitle">Bấm vào trang bị đã mở khóa để lắp ngay vào ô đang chọn (<strong id="arsenal-active-slot">Ô 1</strong>).</p>
           </div>
           <div class="arsenal-tabs">
-            <button id="tab-arsenal-weapons" class="arsenal-slot-btn active">🔫 50 Vũ Khí</button>
-            <button id="tab-arsenal-skills" class="arsenal-slot-btn">⚡ 10 Kỹ Năng</button>
+            <button id="tab-arsenal-weapons" class="arsenal-slot-btn active">🔫 150 Vũ Khí</button>
+            <button id="tab-arsenal-skills" class="arsenal-slot-btn">⚡ 150 Kỹ Năng</button>
           </div>
         </div>
         <div class="arsenal-slot-picker" id="arsenal-slot-picker" style="margin-bottom:10px;"></div>
