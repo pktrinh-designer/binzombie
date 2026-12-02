@@ -12,7 +12,7 @@ class SoundEngine {
   init() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') {
-        this.ctx.resume();
+        this.ctx.resume().catch(() => {});
       }
       return;
     }
@@ -32,6 +32,26 @@ class SoundEngine {
     return this.muted;
   }
 
+  async unlockFromUserGesture() {
+    try {
+      this.init();
+      if (!this.ctx) return { supported: false, running: false };
+      this.setMuted(false);
+      if (this.ctx.state !== 'running') await this.ctx.resume();
+      return { supported: true, running: this.ctx.state === 'running' };
+    } catch (error) {
+      console.warn('Could not unlock game audio:', error);
+      return { supported: Boolean(this.ctx), running: this.ctx?.state === 'running' };
+    }
+  }
+
+  playTrailerAudioCheck() {
+    if (!this.ctx || this.muted) return false;
+    this._tone('sine', 740, 988, 0.24, 0.42);
+    setTimeout(() => this._tone('sine', 988, 1318, 0.28, 0.42), 190);
+    return true;
+  }
+
   toggleMute() {
     return this.setMuted(!this.muted);
   }
@@ -43,9 +63,9 @@ class SoundEngine {
     const playBeat = () => {
       if (!this.ctx || this.muted || this.ctx.state === 'suspended') return;
       const root = notes[this.trailerMusicBeat % notes.length];
-      this._tone('sine', root, root * 1.006, 1.55, 0.035);
-      this._tone('triangle', root * 2, root * 2.004, 1.28, 0.012);
-      if (this.trailerMusicBeat % 2 === 0) this._tone('sine', root / 2, root / 2 * 1.008, 0.92, 0.025);
+      this._tone('sine', root, root * 1.006, 1.55, 0.075);
+      this._tone('triangle', root * 2, root * 2.004, 1.28, 0.03);
+      if (this.trailerMusicBeat % 2 === 0) this._tone('sine', root / 2, root / 2 * 1.008, 0.92, 0.055);
       this.trailerMusicBeat += 1;
     };
     playBeat();

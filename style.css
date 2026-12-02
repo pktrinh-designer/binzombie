@@ -2183,6 +2183,15 @@ kbd {
   justify-content: flex-end;
   align-items: center;
   gap: 9px;
+  flex-wrap: wrap;
+}
+
+.story-audio-status {
+  margin-right: auto;
+  color: #bae6fd;
+  font-size: 10px;
+  line-height: 1.4;
+  text-shadow: 0 2px 10px #000;
 }
 
 .story-screen .story-actions button {
@@ -2259,6 +2268,13 @@ kbd {
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-between;
+  }
+
+  .story-audio-status {
+    flex: 0 0 100%;
+    margin: 0;
+    text-align: center;
+    font-size: 9px;
   }
 
   .story-screen .story-actions button {

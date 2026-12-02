@@ -43,6 +43,7 @@ const btnStoryContinue = document.getElementById('btn-story-continue');
 const btnStorySkip = document.getElementById('btn-story-skip');
 const btnStoryPause = document.getElementById('btn-story-pause');
 const btnStoryAudio = document.getElementById('btn-story-audio');
+const storyAudioStatusEl = document.getElementById('story-audio-status');
 const btnCharacterConfirm = document.getElementById('btn-character-confirm');
 const btnCharacterBack = document.getElementById('btn-character-back');
 const storyKickerEl = document.getElementById('story-kicker');
@@ -1575,25 +1576,45 @@ class BinZombieGame {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       } else if (this.trailerAudioEnabled) {
         sound.startTrailerMusic();
-        this.playStorySceneAudio(STORY_TRAILER_SCENES[this.storySceneIndex]);
+        this.playStorySceneAudio(STORY_TRAILER_SCENES[this.storySceneIndex] || STORY_TRAILER_SCENES[0]);
       }
     });
-    btnStoryAudio.addEventListener('click', () => {
+    btnStoryAudio.addEventListener('click', async () => {
       this.trailerAudioEnabled = !this.trailerAudioEnabled;
       if (this.trailerAudioEnabled) {
-        sound.init();
-        sound.setMuted(false);
-        if (sound.ctx?.state === 'suspended') sound.ctx.resume();
-        btnStoryAudio.textContent = '🔇 TẮT TIẾNG';
+        btnStoryAudio.disabled = true;
+        btnStoryAudio.textContent = '⏳ ĐANG BẬT...';
+        if (storyAudioStatusEl) storyAudioStatusEl.textContent = 'Đang khởi tạo âm thanh và giọng đọc…';
+        const audioReadyPromise = sound.unlockFromUserGesture();
         if (!this.storyPaused) {
           sound.startTrailerMusic();
-          this.playStorySceneAudio(STORY_TRAILER_SCENES[this.storySceneIndex]);
+          this.playStorySceneAudio(STORY_TRAILER_SCENES[this.storySceneIndex] || STORY_TRAILER_SCENES[0]);
+        }
+        const audioReady = await audioReadyPromise;
+        if (audioReady.running) sound.playTrailerAudioCheck();
+        btnStoryAudio.disabled = false;
+        btnStoryAudio.textContent = '🔇 TẮT TIẾNG';
+        if (storyAudioStatusEl) {
+          if (audioReady.running) {
+            const hasSpeech = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+            storyAudioStatusEl.textContent = hasSpeech
+              ? 'Âm thanh trình duyệt đang chạy · vừa phát tiếng thử'
+              : 'Nhạc/hiệu ứng đã bật · thiết bị không có giọng đọc';
+          } else if (audioReady.supported) {
+            storyAudioStatusEl.textContent = 'Trình duyệt chưa mở được âm thanh · hãy chạm BẬT TIẾNG lần nữa';
+          } else {
+            const hasSpeech = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+            storyAudioStatusEl.textContent = hasSpeech
+              ? 'Thiết bị không hỗ trợ nhạc/hiệu ứng · đang thử lời thoại'
+              : 'Thiết bị không hỗ trợ nhạc, hiệu ứng hoặc lời thoại';
+          }
         }
       } else {
         sound.stopTrailerMusic();
         sound.setMuted(true);
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         btnStoryAudio.textContent = '🔊 BẬT TIẾNG';
+        if (storyAudioStatusEl) storyAudioStatusEl.textContent = 'Âm thanh đang tắt';
       }
     });
     btnStart.addEventListener('click', () => this.openCharacterSelect('solo'));
