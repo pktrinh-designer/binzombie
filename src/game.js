@@ -42,12 +42,15 @@ const characterGridEl = document.getElementById('character-grid');
 const btnStoryContinue = document.getElementById('btn-story-continue');
 const btnStorySkip = document.getElementById('btn-story-skip');
 const btnStoryPause = document.getElementById('btn-story-pause');
+const btnStoryAudio = document.getElementById('btn-story-audio');
 const btnCharacterConfirm = document.getElementById('btn-character-confirm');
 const btnCharacterBack = document.getElementById('btn-character-back');
 const storyKickerEl = document.getElementById('story-kicker');
 const storyCaptionEl = document.getElementById('story-caption');
 const storyTitleEl = document.getElementById('story-title');
 const storyCopyEl = document.getElementById('story-copy');
+const storyVoiceSpeakerEl = document.getElementById('story-voice-speaker');
+const storyVoiceTextEl = document.getElementById('story-voice-text');
 const storyProgressEl = document.getElementById('story-progress');
 const storyPausedLabelEl = document.getElementById('story-paused-label');
 const characterDialogueEl = document.getElementById('character-dialogue');
@@ -151,40 +154,74 @@ const CAMERA_MODES = [
 
 const STORY_TRAILER_SCENES = [
   {
-    id: 'sea', duration: 6.2,
-    kicker: 'BIỂN TÂY AKLOVIC · 02:17',
-    title: 'TÍN HIỆU TỪ HÒN ĐẢO',
-    copy: 'Ngoài khơi phía tây, BenRock nghiên cứu thứ chất nhầy xanh đen có thể lưu trữ năng lượng của cả thành phố.',
+    id: 'kingdom', duration: 6.5,
+    kicker: 'PHẦN 1 · VƯƠNG QUỐC AKLOVIC',
+    title: 'TRƯỚC KHI BÓNG TỐI ĐẾN',
+    copy: 'AKLOVIC từng là vương quốc ven biển yên bình, nơi những ngọn hải đăng soi đường cho tàu thuyền về bến.',
+    speaker: 'Aria · bản ghi ký ức', voice: 'AKLOVIC bình yên đến mức chúng tôi tin bóng tối chỉ có trong chuyện kể.', pitch: 1.12, sound: 'kingdom',
   },
   {
-    id: 'lab', duration: 6.2,
-    kicker: 'PHÒNG THÍ NGHIỆM BENROCK',
-    title: 'NÓ ĐANG SỐNG',
-    copy: 'Trong lúc nhà bác học rời phòng, khối nhầy bắt đầu co giật. Các bể chứa đồng loạt vỡ tung.',
+    id: 'lab', duration: 6.5,
+    kicker: 'PHẦN 2 · HÒN ĐẢO NGHIÊN CỨU',
+    title: 'MẪU THỬ XANH ĐEN',
+    copy: 'Ngoài biển phía tây, BenRock nghiên cứu một chất nhầy lạ với hy vọng tạo ra nguồn năng lượng mới.',
+    speaker: 'BenRock', voice: 'Mẫu thử này có thể thắp sáng cả vương quốc. Chỉ cần thêm một phép đo.', pitch: 0.78, sound: 'lab',
   },
   {
-    id: 'escape', duration: 5.8,
-    kicker: 'BỜ BIỂN PHÍA TÂY',
-    title: 'ĐÊM ĐEN TRÀN VÀO',
-    copy: 'Bầy nhầy lao xuống biển, bơi về đất liền và len vào từng con phố.',
+    id: 'pulse', duration: 6.5,
+    kicker: 'PHẦN 3 · DẤU HIỆU SỰ SỐNG',
+    title: 'NHỊP ĐẬP SAU LỚP KÍNH',
+    copy: 'Khi căn phòng vắng người, khối nhầy co giật. Những cảm biến bắt đầu ghi nhận một nhịp sống không thể giải thích.',
+    speaker: 'Tsukiko', voice: 'Nhịp đập này không đến từ máy. Nó đang tự cử động.', pitch: 1.22, sound: 'pulse',
   },
   {
-    id: 'city', duration: 6.2,
-    kicker: 'THÀNH PHỐ AKLOVIC · VÀI GIỜ SAU',
-    title: 'THÀNH PHỐ THẤT THỦ',
-    copy: 'Ánh đèn tắt dần. Xác sống tràn qua cảng, viện nghiên cứu và khu thành nội.',
+    id: 'silence', duration: 6.5,
+    kicker: 'PHẦN 4 · CĂN PHÒNG BỎ TRỐNG',
+    title: 'CHỈ VÀI PHÚT',
+    copy: 'BenRock rời phòng thí nghiệm để xử lý một việc khẩn cấp, bỏ lại buồng số bảy trong im lặng.',
+    speaker: 'BenRock · ghi âm', voice: 'Tôi chỉ rời phòng vài phút. Đừng chạm vào buồng số bảy.', pitch: 0.78, sound: 'silence',
+  },
+  {
+    id: 'breakout', duration: 6.5,
+    kicker: 'PHẦN 5 · THÍ NGHIỆM SỤP ĐỔ',
+    title: 'KHI ÔNG QUAY TRỞ LẠI',
+    copy: 'Mọi bể chứa đã vỡ. Chất nhầy hóa điên, tràn qua cửa cách ly trước khi BenRock kịp phản ứng.',
+    speaker: 'Aria · liên lạc khẩn', voice: 'Giáo sư! Bể chứa vỡ rồi, cửa cách ly không giữ nổi nữa!', pitch: 1.16, sound: 'breakout',
+  },
+  {
+    id: 'escape', duration: 6.5,
+    kicker: 'PHẦN 6 · VƯỢT QUA BIỂN TÂY',
+    title: 'BẦY ĐÀN HƯỚNG VÀO ĐẤT LIỀN',
+    copy: 'Những khối nhầy lao xuống biển, bơi về cảng và len theo các tuyến đường vào thành phố.',
+    speaker: 'Freya', voice: 'Chúng đang bơi vào cảng. Không thứ gì cản được chúng.', pitch: 1.16, sound: 'escape',
+  },
+  {
+    id: 'city', duration: 6.5,
+    kicker: 'PHẦN 7 · VÀI GIỜ SAU',
+    title: 'AKLOVIC BỐC CHÁY',
+    copy: 'Người dân nhiễm chất nhầy trở thành xác sống. Từng khu phố tắt đèn dưới những đám cháy.',
+    speaker: 'Nia · tín hiệu cứu hộ', voice: 'Phố cảng đã mất. Xác sống đang tràn qua cổng phía đông.', pitch: 1.23, sound: 'city',
+  },
+  {
+    id: 'signal', duration: 6.5,
+    kicker: 'PHẦN 8 · TÍN HIỆU CUỐI CÙNG',
+    title: 'VẪN CÒN NGƯỜI SỐNG SÓT',
+    copy: 'Giữa phố cháy, một đội cứu hộ phát hiện tín hiệu yếu từ khu thành nội và xin mở đường tiến vào.',
+    speaker: 'Lyra', voice: 'Tôi còn nghe người sống sót ở khu phố cháy. Cho tôi vào!', pitch: 1.2, sound: 'signal',
   },
   {
     id: 'workshop', duration: 6.5,
-    kicker: 'HẦM CHẾ TẠO BENROCK',
-    title: 'MỆNH LỆNH: CỨU AKLOVIC',
-    copy: 'BenRock lắp ráp những cỗ máy chiến đấu từ ký ức, kỹ năng và ý chí của người sống sót.',
+    kicker: 'PHẦN 9 · HẦM CHẾ TẠO BENROCK',
+    title: 'KÝ ỨC ĐƯỢC CẤY VÀO MÁY',
+    copy: 'Để chống lại bầy xác sống, BenRock chế tạo những cỗ máy chiến đấu và truyền cho họ ký ức, kỹ năng cùng tính cách riêng.',
+    speaker: 'Elara', voice: 'Ký ức trong lõi máy... chúng có thể nghĩ như con người sao?', pitch: 1.14, sound: 'workshop',
   },
   {
-    id: 'heroes', duration: 8.2,
-    kicker: 'ĐỘI HÌNH SỐNG SÓT',
-    title: '18 CHIẾN BINH · MỘT THÀNH PHỐ',
-    copy: 'Chọn cỗ máy của bạn. Tìm đồng đội. Đưa AKLOVIC trở lại.',
+    id: 'awakening', duration: 8.5,
+    kicker: 'PHẦN 10 · ĐIỀU CHƯA ĐƯỢC GIẢI ĐÁP',
+    title: 'CÁC CỖ MÁY ĐÃ THỨC TỈNH',
+    copy: 'Họ mạnh mẽ, can đảm và có thể nói chuyện như con người. Nhưng một tín hiệu lạ vẫn vang lên từ bên dưới thành phố.',
+    speaker: 'Tsukiko', voice: 'Chúng tôi đã thức dậy trước khi ông bật nguồn. Có thứ gì đó gọi chúng tôi dưới lòng thành.', pitch: 1.24, sound: 'awakening',
   },
 ];
 
@@ -370,6 +407,7 @@ class BinZombieGame {
     this.storyElapsed = 0;
     this.storySceneIndex = -1;
     this.storyPaused = false;
+    this.trailerAudioEnabled = false;
     this.characterSelectMode = 'solo';
     this.selectedCharacterId = 'bamin';
     this.touch = { moveId: null, fireId: null, x: 0, y: 0, firing: false };
@@ -545,11 +583,36 @@ class BinZombieGame {
     storyKickerEl.textContent = scene.kicker;
     storyTitleEl.textContent = scene.title;
     storyCopyEl.textContent = scene.copy;
+    storyVoiceSpeakerEl.textContent = scene.speaker.toUpperCase();
+    storyVoiceTextEl.textContent = `“${scene.voice}”`;
     storyProgressEl.innerHTML = STORY_TRAILER_SCENES.map((_, sceneIndex) => `<i><span style="transform:scaleX(${sceneIndex < index ? 1 : 0})"></span></i>`).join('');
     storyCaptionEl.classList.remove('scene-cut');
     void storyCaptionEl.offsetWidth;
     storyCaptionEl.classList.add('scene-cut');
     btnStoryContinue.classList.toggle('hidden', index !== STORY_TRAILER_SCENES.length - 1);
+    if (this.trailerAudioEnabled) this.playStorySceneAudio(scene);
+  }
+
+  speakStoryScene(scene) {
+    if (!this.trailerAudioEnabled || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(scene.voice);
+    utterance.lang = 'vi-VN';
+    utterance.rate = scene.pitch < 1 ? 0.9 : 0.96;
+    utterance.pitch = scene.pitch || 1;
+    utterance.volume = 0.9;
+    const voices = window.speechSynthesis.getVoices();
+    const vietnameseVoices = voices.filter((voice) => /^vi([_-]|$)/i.test(voice.lang));
+    const voiceHint = scene.pitch < 1
+      ? /male|minh|quang|nam/i
+      : /female|hoai|mai|linh|thuy|ngoc|huong/i;
+    utterance.voice = vietnameseVoices.find((voice) => voiceHint.test(voice.name)) || vietnameseVoices[0] || null;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  playStorySceneAudio(scene) {
+    sound.playTrailerCue(scene.sound);
+    this.speakStoryScene(scene);
   }
 
   updateStoryTrailer(dt) {
@@ -599,11 +662,11 @@ class BinZombieGame {
     ctx.translate(-640 + panX, -360 + panY);
 
     const sky = ctx.createLinearGradient(0, 0, 0, 720);
-    if (scene.id === 'sea' || scene.id === 'escape') {
+    if (scene.id === 'kingdom' || scene.id === 'escape') {
       sky.addColorStop(0, '#030914');
       sky.addColorStop(0.55, '#0b2940');
       sky.addColorStop(1, '#071b2a');
-    } else if (scene.id === 'lab' || scene.id === 'workshop') {
+    } else if (['lab', 'pulse', 'silence', 'breakout', 'workshop'].includes(scene.id)) {
       sky.addColorStop(0, '#07131d');
       sky.addColorStop(0.62, '#122632');
       sky.addColorStop(1, '#080f17');
@@ -615,7 +678,7 @@ class BinZombieGame {
     ctx.fillStyle = sky;
     ctx.fillRect(-500, -500, 2280, 1720);
 
-    if (scene.id === 'sea') {
+    if (scene.id === 'kingdom') {
       const moon = ctx.createRadialGradient(978, 145, 8, 978, 145, 180);
       moon.addColorStop(0, 'rgba(219, 234, 254, .9)');
       moon.addColorStop(0.18, 'rgba(125, 211, 252, .22)');
@@ -626,37 +689,43 @@ class BinZombieGame {
       ctx.beginPath();
       ctx.arc(978, 145, 42, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#061322';
+      ctx.fillStyle = '#07101b';
+      for (let i = 0; i < 14; i++) {
+        const x = i * 96 - 30;
+        const h = 100 + ((i * 49) % 145);
+        ctx.fillRect(x, 405 - h, 80, h);
+        ctx.fillStyle = '#facc15';
+        for (let wy = 0; wy < 3; wy++) ctx.fillRect(x + 20, 315 - h + wy * 30, 7, 10);
+        ctx.fillStyle = '#07101b';
+      }
+      ctx.fillStyle = '#16263a';
+      ctx.fillRect(520, 226, 240, 184);
+      ctx.fillRect(560, 190, 160, 36);
       ctx.beginPath();
-      ctx.ellipse(640, 476, 390, 75, 0, Math.PI, Math.PI * 2);
-      ctx.lineTo(1030, 720);
-      ctx.lineTo(245, 720);
-      ctx.closePath();
+      ctx.moveTo(520, 230); ctx.lineTo(640, 132); ctx.lineTo(760, 230); ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.font = '48px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('♛', 640, 296);
+      ctx.fillStyle = '#061322';
+      ctx.fillRect(0, 420, 1280, 300);
       for (let i = 0; i < 11; i++) {
-        const y = 420 + i * 30;
+        const y = 450 + i * 27;
         const drift = (localTime * (18 + i * 2)) % 80;
-        ctx.strokeStyle = `rgba(125, 211, 252, ${0.12 - i * 0.006})`;
+        ctx.strokeStyle = `rgba(125, 211, 252, ${0.13 - i * 0.006})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(-50 + drift, y + Math.sin(localTime * 1.4 + i) * 6);
+        ctx.moveTo(-50 + drift, y + Math.sin(localTime * 1.4 + i) * 5);
         ctx.lineTo(520 + drift, y);
         ctx.stroke();
       }
-      ctx.fillStyle = '#0b1520';
-      ctx.fillRect(530, 320, 220, 112);
-      ctx.fillRect(570, 275, 116, 45);
-      ctx.fillStyle = '#67e8f9';
-      for (let i = 0; i < 4; i++) ctx.fillRect(550 + i * 48, 345, 19, 22);
-      ctx.fillStyle = '#fb7185';
-      ctx.shadowColor = '#fb7185';
-      ctx.shadowBlur = 22 + Math.sin(localTime * 8) * 12;
-      ctx.fillRect(624, 255, 8, 34);
-      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(340, 424, 600, 3);
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '700 13px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('BENROCK RESEARCH ISLAND', 642, 462);
+      ctx.fillText('VƯƠNG QUỐC AKLOVIC', 640, 466);
     } else if (scene.id === 'lab') {
       ctx.fillStyle = 'rgba(56, 189, 248, .08)';
       for (let i = 0; i < 9; i++) ctx.fillRect(0, 125 + i * 64, 1280, 1);
@@ -690,6 +759,103 @@ class BinZombieGame {
       ctx.font = '800 18px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('BENROCK', 920, 558);
+    } else if (scene.id === 'pulse') {
+      ctx.fillStyle = '#0d1d29';
+      ctx.fillRect(130, 110, 1020, 500);
+      ctx.strokeStyle = 'rgba(56, 189, 248, .12)';
+      for (let i = 0; i < 14; i++) {
+        ctx.beginPath(); ctx.moveTo(130 + i * 78, 110); ctx.lineTo(130 + i * 78, 610); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(34, 211, 238, .09)';
+      ctx.fillRect(437, 153, 406, 384);
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(437, 153, 406, 384);
+      const pulse = 1 + Math.sin(localTime * 5) * 0.06;
+      ctx.strokeStyle = `rgba(163, 230, 53, ${0.22 + Math.abs(Math.sin(localTime * 5)) * 0.42})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(640, 370, 132 * pulse, 158 * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      drawTrailerSlime(ctx, 640, 376, 95, localTime, 0.97);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(913, 248, 154, 112);
+      ctx.strokeStyle = '#22d3ee';
+      ctx.strokeRect(913, 248, 154, 112);
+      ctx.strokeStyle = '#a3e635';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(928, 314);
+      for (let i = 0; i < 10; i++) ctx.lineTo(928 + i * 14, 311 + Math.sin(localTime * 5 - i * 0.8) * (i % 3 === 0 ? 24 : 6));
+      ctx.stroke();
+      ctx.fillStyle = '#d9f99d';
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.fillText('NHỊP SỐNG: KHÔNG XÁC ĐỊNH', 990, 384);
+    } else if (scene.id === 'silence') {
+      ctx.fillStyle = '#0a121c';
+      ctx.fillRect(110, 105, 1060, 510);
+      ctx.fillStyle = '#03070c';
+      ctx.fillRect(140, 142, 188, 403);
+      ctx.fillStyle = 'rgba(250, 204, 21, .58)';
+      ctx.fillRect(319, 145, 10, 400);
+      ctx.fillStyle = '#21303a';
+      ctx.fillRect(450, 170, 360, 340);
+      ctx.fillStyle = 'rgba(132, 204, 22, .28)';
+      ctx.fillRect(465, 185, 330, 310);
+      ctx.strokeStyle = 'rgba(125, 211, 252, .56)';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(450, 170, 360, 340);
+      drawTrailerSlime(ctx, 636, 380, 65, localTime, 0.8);
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#fb7185';
+      ctx.shadowBlur = localTime % 1.2 < 0.6 ? 30 : 4;
+      ctx.fillRect(1040, 145, 21, 21);
+      ctx.shadowBlur = 0;
+      const leavingAlpha = Math.max(0, 1 - localTime / 3.4);
+      if (leavingAlpha > 0) {
+        ctx.globalAlpha = leavingAlpha;
+        drawTrailerScientist(ctx, 275 - localTime * 33, 423, 0.76);
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BUỒNG SỐ 7 · KHÓA TỰ ĐỘNG', 630, 568);
+    } else if (scene.id === 'breakout') {
+      ctx.fillStyle = '#111722';
+      ctx.fillRect(90, 112, 1100, 496);
+      ctx.fillStyle = 'rgba(132, 204, 22, .11)';
+      ctx.fillRect(220, 160, 860, 370);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(458, 158, 325, 352);
+      ctx.fillStyle = 'rgba(101, 163, 13, .22)';
+      ctx.fillRect(470, 170, 301, 328);
+      ctx.strokeStyle = 'rgba(125, 211, 252, .65)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(458, 158, 325, 352);
+      ctx.strokeStyle = 'rgba(248, 250, 252, .85)';
+      ctx.lineWidth = 3;
+      [[520, 205, 555, 292, 505, 359], [730, 186, 680, 277, 754, 330], [610, 410, 550, 360, 574, 299]].forEach(([x1, y1, x2, y2, x3, y3]) => {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+      });
+      for (let i = 0; i < 16; i++) {
+        const x = 450 + ((i * 89 + localTime * 110) % 360);
+        const y = 170 + ((i * 61 + localTime * 80) % 340);
+        ctx.fillStyle = 'rgba(186, 230, 253, .58)';
+        ctx.save(); ctx.translate(x, y); ctx.rotate(localTime * 2 + i);
+        ctx.fillRect(-3, -9, 6, 18); ctx.restore();
+      }
+      drawTrailerSlime(ctx, 650 + Math.sin(localTime * 1.8) * 28, 378, 132, localTime, 0.96);
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#fb7185';
+      ctx.shadowBlur = localTime % 0.8 < 0.4 ? 42 : 5;
+      ctx.fillRect(188, 164, 26, 24);
+      ctx.shadowBlur = 0;
+      drawTrailerScientist(ctx, 950, 413, 1.12);
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 15px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BENROCK · QUÁ MUỘN', 954, 562);
     } else if (scene.id === 'escape') {
       ctx.fillStyle = '#030a13';
       ctx.fillRect(0, 338, 1280, 382);
@@ -751,6 +917,39 @@ class BinZombieGame {
       ctx.font = '800 17px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('AKLOVIC · TÍN HIỆU CẦU CỨU CUỐI CÙNG', 640, 305);
+    } else if (scene.id === 'signal') {
+      ctx.fillStyle = '#090b12';
+      ctx.fillRect(0, 305, 1280, 415);
+      for (let i = 0; i < 12; i++) {
+        const x = i * 108 - 16;
+        const h = 110 + ((i * 43) % 150);
+        ctx.fillStyle = i % 2 ? '#17151d' : '#211821';
+        ctx.fillRect(x, 380 - h, 88, h);
+        ctx.fillStyle = 'rgba(249, 115, 22, .68)';
+        ctx.fillRect(x + 19, 336 - h, 8, 14);
+        ctx.fillStyle = '#17151d';
+      }
+      const beam = ctx.createLinearGradient(700, 115, 700, 480);
+      beam.addColorStop(0, 'rgba(251, 113, 133, .38)');
+      beam.addColorStop(1, 'rgba(251, 113, 133, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(690, 108); ctx.lineTo(555, 470); ctx.lineTo(830, 470); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#fb7185';
+      ctx.shadowBlur = 42;
+      ctx.beginPath();
+      ctx.arc(690, 116, 16 + Math.sin(localTime * 9) * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      const rescuer = CHARACTER_ROSTER.find((hero) => hero.id === 'lyra') || CHARACTER_ROSTER[12];
+      drawTrailerHero(ctx, rescuer, 690, 485, 57, localTime, 0.3);
+      for (let i = 0; i < 3; i++) drawTrailerZombie(ctx, 330 + i * 240, 615, 0.58, localTime);
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '800 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TÍN HIỆU YẾU · KHU THÀNH NỘI', 690, 574);
     } else if (scene.id === 'workshop') {
       ctx.fillStyle = '#101b27';
       ctx.fillRect(0, 455, 1280, 265);
@@ -828,6 +1027,18 @@ class BinZombieGame {
           ctx.fillText(hero.gender === 'nữ' ? 'NỮ' : 'NAM', x, y + 81);
         }
       });
+      ctx.strokeStyle = 'rgba(132, 204, 22, .8)';
+      ctx.shadowColor = '#84cc16';
+      ctx.shadowBlur = 24;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 680);
+      for (let x = 0; x <= 1280; x += 40) ctx.lineTo(x, 672 + Math.sin(x * 0.012 + localTime * 3) * 13);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#a3e635';
+      ctx.font = '800 12px "Segoe UI", sans-serif';
+      ctx.fillText('TÍN HIỆU LẠ ĐANG PHÁT TỪ DƯỚI LÒNG THÀNH PHỐ', 640, 699);
       const glintX = (localTime * 250) % 1480 - 100;
       ctx.strokeStyle = 'rgba(255, 255, 255, .45)';
       ctx.lineWidth = 2;
@@ -856,6 +1067,8 @@ class BinZombieGame {
 
   showStartMenu() {
     this.storyPaused = true;
+    sound.stopTrailerMusic();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     storyPausedLabelEl.classList.add('hidden');
     storyScreen.classList.remove('paused');
     storyScreen.classList.add('hidden');
@@ -1357,6 +1570,31 @@ class BinZombieGame {
       btnStoryPause.textContent = this.storyPaused ? '▶ TIẾP TỤC' : 'Ⅱ TẠM DỪNG';
       storyPausedLabelEl.classList.toggle('hidden', !this.storyPaused);
       storyScreen.classList.toggle('paused', this.storyPaused);
+      if (this.storyPaused) {
+        sound.stopTrailerMusic();
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } else if (this.trailerAudioEnabled) {
+        sound.startTrailerMusic();
+        this.playStorySceneAudio(STORY_TRAILER_SCENES[this.storySceneIndex]);
+      }
+    });
+    btnStoryAudio.addEventListener('click', () => {
+      this.trailerAudioEnabled = !this.trailerAudioEnabled;
+      if (this.trailerAudioEnabled) {
+        sound.init();
+        sound.setMuted(false);
+        if (sound.ctx?.state === 'suspended') sound.ctx.resume();
+        btnStoryAudio.textContent = '🔇 TẮT TIẾNG';
+        if (!this.storyPaused) {
+          sound.startTrailerMusic();
+          this.playStorySceneAudio(STORY_TRAILER_SCENES[this.storySceneIndex]);
+        }
+      } else {
+        sound.stopTrailerMusic();
+        sound.setMuted(true);
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        btnStoryAudio.textContent = '🔊 BẬT TIẾNG';
+      }
     });
     btnStart.addEventListener('click', () => this.openCharacterSelect('solo'));
     btnOpenCoop.addEventListener('click', () => this.openCharacterSelect('coop'));

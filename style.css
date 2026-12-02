@@ -2121,6 +2121,31 @@ kbd {
   line-height: 1.55;
 }
 
+.story-voice-subtitle {
+  max-width: 680px;
+  margin-top: 11px;
+  padding: 6px 0 4px 12px;
+  border-left: 2px solid rgba(125, 211, 252, .86);
+  background: linear-gradient(90deg, rgba(2, 8, 18, .5), transparent);
+}
+
+.story-voice-subtitle span {
+  display: block;
+  margin-bottom: 3px;
+  color: #7dd3fc;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .15em;
+}
+
+.story-voice-subtitle p {
+  margin: 0;
+  color: #f8fafc;
+  font-size: clamp(12px, 1.2vw, 15px);
+  font-style: italic;
+  line-height: 1.45;
+}
+
 .story-trailer-controls {
   left: max(7vw, 30px);
   right: max(7vw, 30px);
@@ -2220,6 +2245,9 @@ kbd {
     font-size: 13px;
     line-height: 1.45;
   }
+
+  .story-voice-subtitle { margin-top: 7px; }
+  .story-voice-subtitle p { font-size: 12px; }
 
   .story-trailer-controls {
     left: max(16px, env(safe-area-inset-left));

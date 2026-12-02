@@ -5,6 +5,8 @@ class SoundEngine {
     this.ctx = null;
     this.muted = false;
     this.masterGain = null;
+    this.trailerMusicTimer = null;
+    this.trailerMusicBeat = 0;
   }
 
   init() {
@@ -22,12 +24,71 @@ class SoundEngine {
     this.masterGain.connect(this.ctx.destination);
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
+  setMuted(muted) {
+    this.muted = Boolean(muted);
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.35, this.ctx.currentTime, 0.02);
     }
     return this.muted;
+  }
+
+  toggleMute() {
+    return this.setMuted(!this.muted);
+  }
+
+  startTrailerMusic() {
+    if (!this.ctx || this.muted || this.trailerMusicTimer) return;
+    const notes = [55, 65.41, 49, 73.42, 55, 82.41, 61.74, 49];
+    this.trailerMusicBeat = 0;
+    const playBeat = () => {
+      if (!this.ctx || this.muted || this.ctx.state === 'suspended') return;
+      const root = notes[this.trailerMusicBeat % notes.length];
+      this._tone('sine', root, root * 1.006, 1.55, 0.035);
+      this._tone('triangle', root * 2, root * 2.004, 1.28, 0.012);
+      if (this.trailerMusicBeat % 2 === 0) this._tone('sine', root / 2, root / 2 * 1.008, 0.92, 0.025);
+      this.trailerMusicBeat += 1;
+    };
+    playBeat();
+    this.trailerMusicTimer = setInterval(playBeat, 1450);
+  }
+
+  stopTrailerMusic() {
+    if (this.trailerMusicTimer) clearInterval(this.trailerMusicTimer);
+    this.trailerMusicTimer = null;
+  }
+
+  playTrailerCue(kind) {
+    if (!this.ctx || this.muted) return;
+    if (kind === 'kingdom') {
+      this._tone('sine', 220, 330, 0.9, 0.12);
+      this._tone('triangle', 330, 440, 1.05, 0.08);
+    } else if (kind === 'lab') {
+      this._tone('sine', 480, 390, 0.5, 0.1);
+      this._noise(0.32, 900, 'bandpass', 0.08);
+    } else if (kind === 'pulse' || kind === 'silence') {
+      this._tone('sine', 72, 48, 0.58, 0.23);
+      setTimeout(() => this._tone('sine', 72, 48, 0.58, 0.2), 230);
+    } else if (kind === 'breakout') {
+      this.playExplosion(0.75);
+      setTimeout(() => this._noise(0.5, 1400, 'highpass', 0.22), 120);
+    } else if (kind === 'escape') {
+      this._noise(0.9, 360, 'lowpass', 0.2);
+      this._tone('sine', 160, 78, 0.8, 0.11);
+    } else if (kind === 'city') {
+      this.playExplosion(0.55);
+      this._tone('square', 540, 710, 0.42, 0.12);
+      setTimeout(() => this._tone('square', 710, 540, 0.42, 0.1), 350);
+    } else if (kind === 'signal') {
+      this._tone('sine', 520, 1180, 0.7, 0.16);
+      this._noise(0.42, 2100, 'highpass', 0.13);
+    } else if (kind === 'workshop') {
+      this._tone('triangle', 130, 520, 0.52, 0.17);
+      this._tone('sine', 260, 780, 0.6, 0.1);
+    } else if (kind === 'awakening') {
+      [392, 494, 587, 784].forEach((freq, index) => {
+        setTimeout(() => this._tone('sine', freq, freq * 1.01, 0.75, 0.12), index * 120);
+      });
+    }
   }
 
   _noiseBuffer(duration = 0.2) {
