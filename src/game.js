@@ -41,12 +41,15 @@ const characterScreen = document.getElementById('screen-characters');
 const characterGridEl = document.getElementById('character-grid');
 const btnStoryContinue = document.getElementById('btn-story-continue');
 const btnStorySkip = document.getElementById('btn-story-skip');
+const btnStoryPause = document.getElementById('btn-story-pause');
 const btnCharacterConfirm = document.getElementById('btn-character-confirm');
 const btnCharacterBack = document.getElementById('btn-character-back');
 const storyKickerEl = document.getElementById('story-kicker');
+const storyCaptionEl = document.getElementById('story-caption');
 const storyTitleEl = document.getElementById('story-title');
 const storyCopyEl = document.getElementById('story-copy');
 const storyProgressEl = document.getElementById('story-progress');
+const storyPausedLabelEl = document.getElementById('story-paused-label');
 const characterDialogueEl = document.getElementById('character-dialogue');
 const touchMoveEl = document.getElementById('touch-move');
 const touchMoveKnobEl = document.getElementById('touch-move-knob');
@@ -146,6 +149,179 @@ const CAMERA_MODES = [
   { id: 'isometric', label: 'Isometric 45°', zoom: 1.04, tiltY: 0.7, rot: -Math.PI / 4, lookAhead: 65 },
 ];
 
+const STORY_TRAILER_SCENES = [
+  {
+    id: 'sea', duration: 6.2,
+    kicker: 'BIỂN TÂY AKLOVIC · 02:17',
+    title: 'TÍN HIỆU TỪ HÒN ĐẢO',
+    copy: 'Ngoài khơi phía tây, BenRock nghiên cứu thứ chất nhầy xanh đen có thể lưu trữ năng lượng của cả thành phố.',
+  },
+  {
+    id: 'lab', duration: 6.2,
+    kicker: 'PHÒNG THÍ NGHIỆM BENROCK',
+    title: 'NÓ ĐANG SỐNG',
+    copy: 'Trong lúc nhà bác học rời phòng, khối nhầy bắt đầu co giật. Các bể chứa đồng loạt vỡ tung.',
+  },
+  {
+    id: 'escape', duration: 5.8,
+    kicker: 'BỜ BIỂN PHÍA TÂY',
+    title: 'ĐÊM ĐEN TRÀN VÀO',
+    copy: 'Bầy nhầy lao xuống biển, bơi về đất liền và len vào từng con phố.',
+  },
+  {
+    id: 'city', duration: 6.2,
+    kicker: 'THÀNH PHỐ AKLOVIC · VÀI GIỜ SAU',
+    title: 'THÀNH PHỐ THẤT THỦ',
+    copy: 'Ánh đèn tắt dần. Xác sống tràn qua cảng, viện nghiên cứu và khu thành nội.',
+  },
+  {
+    id: 'workshop', duration: 6.5,
+    kicker: 'HẦM CHẾ TẠO BENROCK',
+    title: 'MỆNH LỆNH: CỨU AKLOVIC',
+    copy: 'BenRock lắp ráp những cỗ máy chiến đấu từ ký ức, kỹ năng và ý chí của người sống sót.',
+  },
+  {
+    id: 'heroes', duration: 8.2,
+    kicker: 'ĐỘI HÌNH SỐNG SÓT',
+    title: '18 CHIẾN BINH · MỘT THÀNH PHỐ',
+    copy: 'Chọn cỗ máy của bạn. Tìm đồng đội. Đưa AKLOVIC trở lại.',
+  },
+];
+
+function drawTrailerScientist(ctx, x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.shadowColor = 'rgba(0,0,0,.7)';
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = '#dbeafe';
+  ctx.beginPath();
+  ctx.moveTo(-43, 30);
+  ctx.lineTo(-62, 122);
+  ctx.lineTo(60, 122);
+  ctx.lineTo(39, 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#7dd3fc';
+  ctx.beginPath();
+  ctx.moveTo(-18, 36);
+  ctx.lineTo(0, 97);
+  ctx.lineTo(19, 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f2c7a5';
+  ctx.beginPath();
+  ctx.arc(0, 0, 37, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.beginPath();
+  ctx.arc(0, -11, 38, Math.PI, Math.PI * 2);
+  ctx.lineTo(30, -18);
+  ctx.lineTo(-30, -18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(-12, 2, 8, 0, Math.PI * 2);
+  ctx.arc(12, 2, 8, 0, Math.PI * 2);
+  ctx.moveTo(-4, 2);
+  ctx.lineTo(4, 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#a16207';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-9, 22);
+  ctx.quadraticCurveTo(0, 28, 9, 22);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTrailerSlime(ctx, x, y, size, time, alpha = 1) {
+  const pulse = 1 + Math.sin(time * 4) * 0.055;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.scale(pulse, pulse);
+  ctx.shadowColor = '#84cc16';
+  ctx.shadowBlur = 34;
+  ctx.fillStyle = '#65a30d';
+  ctx.beginPath();
+  ctx.moveTo(-size, size * 0.34);
+  ctx.bezierCurveTo(-size * 1.15, -size * 0.18, -size * 0.66, -size * 0.62, -size * 0.18, -size * 0.46);
+  ctx.bezierCurveTo(size * 0.12, -size * 0.9, size * 0.74, -size * 0.53, size * 0.81, -size * 0.15);
+  ctx.bezierCurveTo(size * 1.2, size * 0.06, size * 1.08, size * 0.58, size * 0.69, size * 0.64);
+  ctx.lineTo(-size * 0.66, size * 0.62);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#07110b';
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.14, size * 0.61, size * 0.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d9f99d';
+  ctx.beginPath();
+  ctx.ellipse(-size * 0.24, size * 0.05, size * 0.07, size * 0.11, 0, 0, Math.PI * 2);
+  ctx.ellipse(size * 0.23, size * 0.05, size * 0.07, size * 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTrailerZombie(ctx, x, y, scale = 1, time = 0) {
+  ctx.save();
+  ctx.translate(x + Math.sin(time * 4 + x) * 5, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = 'rgba(8, 13, 18, .92)';
+  ctx.strokeStyle = 'rgba(251, 113, 133, .32)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, -45, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-24, -22, 48, 70);
+  ctx.strokeRect(-24, -22, 48, 70);
+  ctx.beginPath();
+  ctx.moveTo(-18, 44);
+  ctx.lineTo(-25, 91);
+  ctx.moveTo(18, 44);
+  ctx.lineTo(28, 88);
+  ctx.moveTo(-18, -7);
+  ctx.lineTo(-55, 18);
+  ctx.moveTo(18, -7);
+  ctx.lineTo(52, -29 + Math.sin(time * 3 + x) * 9);
+  ctx.stroke();
+  ctx.fillStyle = '#fb7185';
+  ctx.shadowColor = '#fb7185';
+  ctx.shadowBlur = 12;
+  ctx.fillRect(-10, -51, 5, 4);
+  ctx.fillRect(6, -51, 5, 4);
+  ctx.restore();
+}
+
+function drawTrailerHero(ctx, hero, x, y, radius, time, delay = 0) {
+  const reveal = Math.max(0, Math.min(1, (time - delay) * 2.8));
+  if (reveal <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = reveal;
+  ctx.translate(x, y + (1 - reveal) * 20);
+  ctx.shadowColor = hero.color;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = 'rgba(3, 10, 22, .86)';
+  ctx.strokeStyle = hero.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.font = `${Math.round(radius * 1.05)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(hero.icon, 0, 1);
+  ctx.restore();
+}
+
 const PLAYER_COLORS = [
   '#0ea5e9',
   '#f59e0b',
@@ -191,7 +367,9 @@ class BinZombieGame {
     this.fx = new FXSystem();
     this.net = new NetClient();
     this.state = 'story';
-    this.storyPage = 0;
+    this.storyElapsed = 0;
+    this.storySceneIndex = -1;
+    this.storyPaused = false;
     this.characterSelectMode = 'solo';
     this.selectedCharacterId = 'bamin';
     this.touch = { moveId: null, fireId: null, x: 0, y: 0, firing: false };
@@ -256,7 +434,7 @@ class BinZombieGame {
 
     this.resize();
     this.syncRecordsUI();
-    this.renderStoryPage();
+    this.renderStoryTrailerScene(0);
     this.renderCharacterSelect();
     this.bindEvents();
     this.bindNetEvents();
@@ -361,38 +539,325 @@ class BinZombieGame {
     return player;
   }
 
-  renderStoryPage() {
-    const pages = [
-      {
-        kicker: 'BIỂN TÂY AKLOVIC · HÒN ĐẢO NGHIÊN CỨU',
-        title: 'TÍN HIỆU TỪ HÒN ĐẢO',
-        copy: 'Ngoài khơi phía tây vương quốc AKLOVIC, nhà bác học BenRock đang nghiên cứu một chất nhầy xanh đen kỳ lạ. Ông tin nó có thể lưu trữ năng lượng của cả một thành phố.',
-      },
-      {
-        kicker: 'PHÒNG THÍ NGHIỆM BENROCK · 02:17',
-        title: 'THÍ NGHIỆM VƯỢT KHỎI KIỂM SOÁT',
-        copy: 'Khi BenRock rời phòng trong chốc lát, chất nhầy bắt đầu co giật rồi tự chuyển động. Ông quay lại quá muộn: bể chứa vỡ tung, những khối nhầy tràn khỏi hòn đảo và bơi về đất liền.',
-      },
-      {
-        kicker: 'THÀNH PHỐ AKLOVIC · VÀI GIỜ SAU',
-        title: 'ĐÊM THÀNH PHỐ BỐC CHÁY',
-        copy: 'Chất nhầy xâm nhập vào người dân và biến họ thành xác sống. Phố cảng, viện nghiên cứu, khu dân cư và thành nội lần lượt chìm trong lửa. Những tín hiệu cầu cứu cuối cùng vang lên từ khắp thành phố.',
-      },
-      {
-        kicker: 'TRẠM TIẾP TẾ · LỆNH TRIỂN KHAI',
-        title: 'NHỮNG CỖ MÁY CHIẾN ĐẤU',
-        copy: 'Để cứu AKLOVIC, BenRock chế tạo các cỗ máy chiến đấu mang ký ức và tính cách của những người sống sót. Hãy chọn một chiến binh, tiếp tế tại trạm và cùng đồng đội mở đường qua từng khu phố.',
-      },
-    ];
-    const page = pages[this.storyPage] || pages[0];
-    storyKickerEl.textContent = page.kicker;
-    storyTitleEl.textContent = page.title;
-    storyCopyEl.textContent = page.copy;
-    storyProgressEl.innerHTML = pages.map((_, index) => `<i class="${index === this.storyPage ? 'active' : ''}"></i>`).join('');
-    btnStoryContinue.textContent = this.storyPage === pages.length - 1 ? 'VÀO AKLOVIC' : 'TIẾP TỤC';
+  renderStoryTrailerScene(index) {
+    const scene = STORY_TRAILER_SCENES[index] || STORY_TRAILER_SCENES[0];
+    this.storySceneIndex = index;
+    storyKickerEl.textContent = scene.kicker;
+    storyTitleEl.textContent = scene.title;
+    storyCopyEl.textContent = scene.copy;
+    storyProgressEl.innerHTML = STORY_TRAILER_SCENES.map((_, sceneIndex) => `<i><span style="transform:scaleX(${sceneIndex < index ? 1 : 0})"></span></i>`).join('');
+    storyCaptionEl.classList.remove('scene-cut');
+    void storyCaptionEl.offsetWidth;
+    storyCaptionEl.classList.add('scene-cut');
+    btnStoryContinue.classList.toggle('hidden', index !== STORY_TRAILER_SCENES.length - 1);
+  }
+
+  updateStoryTrailer(dt) {
+    if (this.storyPaused) return;
+    this.storyElapsed += dt;
+    let sceneStart = 0;
+    let sceneIndex = STORY_TRAILER_SCENES.length - 1;
+    for (let i = 0; i < STORY_TRAILER_SCENES.length; i++) {
+      if (this.storyElapsed < sceneStart + STORY_TRAILER_SCENES[i].duration) {
+        sceneIndex = i;
+        break;
+      }
+      sceneStart += STORY_TRAILER_SCENES[i].duration;
+    }
+    const totalDuration = STORY_TRAILER_SCENES.reduce((sum, scene) => sum + scene.duration, 0);
+    if (this.storyElapsed >= totalDuration) {
+      this.showStartMenu();
+      return;
+    }
+    if (sceneIndex !== this.storySceneIndex) this.renderStoryTrailerScene(sceneIndex);
+
+    const scene = STORY_TRAILER_SCENES[sceneIndex];
+    const sceneProgress = Math.max(0, Math.min(1, (this.storyElapsed - sceneStart) / scene.duration));
+    const segments = storyProgressEl.children;
+    for (let i = 0; i < segments.length; i++) {
+      const fill = i < sceneIndex ? 1 : i === sceneIndex ? sceneProgress : 0;
+      const bar = segments[i].firstElementChild;
+      if (bar) bar.style.transform = `scaleX(${fill})`;
+    }
+  }
+
+  drawStoryCinematic(ctx, viewW, viewH) {
+    const scene = STORY_TRAILER_SCENES[this.storySceneIndex] || STORY_TRAILER_SCENES[0];
+    let sceneStart = 0;
+    for (let i = 0; i < this.storySceneIndex; i++) sceneStart += STORY_TRAILER_SCENES[i].duration;
+    const localTime = Math.max(0, this.storyElapsed - sceneStart);
+    const sceneProgress = Math.min(1, localTime / scene.duration);
+    const cover = Math.max(viewW / 1280, viewH / 720);
+    const zoom = 0.96 + sceneProgress * 0.08;
+    const panX = Math.sin(localTime * 0.22 + this.storySceneIndex) * 15;
+    const panY = Math.cos(localTime * 0.18) * 6;
+
+    ctx.save();
+    ctx.clearRect(0, 0, viewW, viewH);
+    ctx.translate(viewW / 2, viewH / 2);
+    ctx.scale(cover * zoom, cover * zoom);
+    ctx.translate(-640 + panX, -360 + panY);
+
+    const sky = ctx.createLinearGradient(0, 0, 0, 720);
+    if (scene.id === 'sea' || scene.id === 'escape') {
+      sky.addColorStop(0, '#030914');
+      sky.addColorStop(0.55, '#0b2940');
+      sky.addColorStop(1, '#071b2a');
+    } else if (scene.id === 'lab' || scene.id === 'workshop') {
+      sky.addColorStop(0, '#07131d');
+      sky.addColorStop(0.62, '#122632');
+      sky.addColorStop(1, '#080f17');
+    } else {
+      sky.addColorStop(0, '#100a18');
+      sky.addColorStop(0.6, '#241018');
+      sky.addColorStop(1, '#08080d');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(-500, -500, 2280, 1720);
+
+    if (scene.id === 'sea') {
+      const moon = ctx.createRadialGradient(978, 145, 8, 978, 145, 180);
+      moon.addColorStop(0, 'rgba(219, 234, 254, .9)');
+      moon.addColorStop(0.18, 'rgba(125, 211, 252, .22)');
+      moon.addColorStop(1, 'rgba(125, 211, 252, 0)');
+      ctx.fillStyle = moon;
+      ctx.fillRect(760, -25, 440, 360);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(978, 145, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#061322';
+      ctx.beginPath();
+      ctx.ellipse(640, 476, 390, 75, 0, Math.PI, Math.PI * 2);
+      ctx.lineTo(1030, 720);
+      ctx.lineTo(245, 720);
+      ctx.closePath();
+      ctx.fill();
+      for (let i = 0; i < 11; i++) {
+        const y = 420 + i * 30;
+        const drift = (localTime * (18 + i * 2)) % 80;
+        ctx.strokeStyle = `rgba(125, 211, 252, ${0.12 - i * 0.006})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-50 + drift, y + Math.sin(localTime * 1.4 + i) * 6);
+        ctx.lineTo(520 + drift, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#0b1520';
+      ctx.fillRect(530, 320, 220, 112);
+      ctx.fillRect(570, 275, 116, 45);
+      ctx.fillStyle = '#67e8f9';
+      for (let i = 0; i < 4; i++) ctx.fillRect(550 + i * 48, 345, 19, 22);
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#fb7185';
+      ctx.shadowBlur = 22 + Math.sin(localTime * 8) * 12;
+      ctx.fillRect(624, 255, 8, 34);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '700 13px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BENROCK RESEARCH ISLAND', 642, 462);
+    } else if (scene.id === 'lab') {
+      ctx.fillStyle = 'rgba(56, 189, 248, .08)';
+      for (let i = 0; i < 9; i++) ctx.fillRect(0, 125 + i * 64, 1280, 1);
+      for (let i = 0; i < 14; i++) ctx.fillRect(i * 96 + 25, 100, 1, 460);
+      ctx.fillStyle = '#111d27';
+      ctx.fillRect(180, 145, 920, 370);
+      ctx.fillStyle = '#1f3340';
+      ctx.fillRect(424, 152, 340, 360);
+      ctx.fillStyle = 'rgba(34, 211, 238, .09)';
+      ctx.fillRect(435, 164, 318, 340);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(435, 164, 318, 340);
+      ctx.fillStyle = 'rgba(132, 204, 22, .7)';
+      ctx.beginPath();
+      ctx.moveTo(452, 420);
+      ctx.bezierCurveTo(500, 387, 528, 434, 574, 397);
+      ctx.bezierCurveTo(620, 358, 679, 435, 738, 389);
+      ctx.lineTo(738, 495);
+      ctx.lineTo(452, 495);
+      ctx.closePath();
+      ctx.fill();
+      drawTrailerSlime(ctx, 595, 370 + Math.sin(localTime * 2) * 8, 65, localTime, 0.95);
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#fb7185';
+      ctx.shadowBlur = localTime % 1 < 0.5 ? 32 : 5;
+      ctx.fillRect(190, 165, 18, 18);
+      ctx.shadowBlur = 0;
+      drawTrailerScientist(ctx, 924, 390, 1.25);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 18px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BENROCK', 920, 558);
+    } else if (scene.id === 'escape') {
+      ctx.fillStyle = '#030a13';
+      ctx.fillRect(0, 338, 1280, 382);
+      ctx.fillStyle = '#10161f';
+      for (let i = 0; i < 12; i++) {
+        const x = i * 114 - 18;
+        const h = 75 + (i * 37) % 125;
+        ctx.fillRect(x, 360 - h, 76, h);
+        ctx.fillStyle = i % 3 === 0 ? '#f97316' : '#67e8f9';
+        ctx.fillRect(x + 18, 323 - h, 8, 12);
+        ctx.fillStyle = '#10161f';
+      }
+      for (let i = 0; i < 15; i++) {
+        const x = 120 + ((i * 137 + localTime * 115) % 1120);
+        const y = 450 + Math.sin(localTime * 1.4 + i) * 72 + (i % 4) * 32;
+        drawTrailerSlime(ctx, x, y, 16 + (i % 3) * 8, localTime + i, 0.55);
+      }
+      const wave = ctx.createLinearGradient(0, 405, 0, 655);
+      wave.addColorStop(0, 'rgba(101, 163, 13, .05)');
+      wave.addColorStop(0.45, 'rgba(101, 163, 13, .42)');
+      wave.addColorStop(1, 'rgba(7, 17, 11, .95)');
+      ctx.fillStyle = wave;
+      ctx.beginPath();
+      ctx.moveTo(0, 535);
+      for (let x = 0; x <= 1280; x += 32) ctx.lineTo(x, 510 + Math.sin(x * 0.014 + localTime * 2.5) * 52);
+      ctx.lineTo(1280, 720);
+      ctx.lineTo(0, 720);
+      ctx.closePath();
+      ctx.fill();
+    } else if (scene.id === 'city') {
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(0, 350, 1280, 370);
+      for (let i = 0; i < 14; i++) {
+        const x = i * 94 - 5;
+        const height = 90 + ((i * 67) % 180);
+        ctx.fillStyle = i % 2 ? '#151723' : '#1c1720';
+        ctx.fillRect(x, 350 - height, 78, height);
+        for (let wy = 0; wy < 4; wy++) {
+          ctx.fillStyle = (i + wy) % 3 === 0 ? 'rgba(251, 191, 36, .8)' : 'rgba(148, 163, 184, .17)';
+          ctx.fillRect(x + 15, 370 - height + wy * 34, 7, 12);
+          ctx.fillRect(x + 41, 370 - height + wy * 34, 7, 12);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = 90 + i * 158;
+        const flameHeight = 40 + Math.abs(Math.sin(localTime * 5 + i)) * 72;
+        ctx.fillStyle = 'rgba(249, 115, 22, .78)';
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 24;
+        ctx.beginPath();
+        ctx.moveTo(x - 24, 359);
+        ctx.quadraticCurveTo(x - 5, 359 - flameHeight, x + 2, 350);
+        ctx.quadraticCurveTo(x + 32, 360 - flameHeight * 0.75, x + 29, 365);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < 5; i++) drawTrailerZombie(ctx, 130 + i * 250 + localTime * 14, 592 + (i % 2) * 20, 0.78 + (i % 3) * 0.12, localTime);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 17px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('AKLOVIC · TÍN HIỆU CẦU CỨU CUỐI CÙNG', 640, 305);
+    } else if (scene.id === 'workshop') {
+      ctx.fillStyle = '#101b27';
+      ctx.fillRect(0, 455, 1280, 265);
+      ctx.strokeStyle = 'rgba(56, 189, 248, .2)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 150, 0);
+        ctx.lineTo(i * 150 + 48, 540);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(342, 410, 612, 36);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(396, 446, 25, 130);
+      ctx.fillRect(865, 446, 25, 130);
+      const robotY = 314 + Math.sin(localTime * 1.8) * 6;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = '#172554';
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(535, robotY, 210, 142, 38);
+      else ctx.rect(535, robotY, 210, 142);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.arc(596, robotY + 56, 17, 0, Math.PI * 2);
+      ctx.arc(684, robotY + 56, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      drawTrailerScientist(ctx, 220, 378, 1.15);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '800 15px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BENROCK', 220, 526);
+      ctx.strokeStyle = 'rgba(125, 211, 252, .3)';
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.ellipse(640, 472, 390, 58 + Math.sin(localTime * 3) * 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      const titleGlow = ctx.createRadialGradient(640, 150, 20, 640, 150, 390);
+      titleGlow.addColorStop(0, 'rgba(56, 189, 248, .22)');
+      titleGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = titleGlow;
+      ctx.fillRect(120, -70, 1040, 460);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '1000 68px "Segoe UI", sans-serif';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 32;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText('BINZOMBIE', 640, 114);
+      ctx.shadowBlur = 0;
+      ctx.font = '800 17px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('AKLOVIC OUTBREAK', 640, 165);
+      CHARACTER_ROSTER.forEach((hero, index) => {
+        const row = Math.floor(index / 9);
+        const col = index % 9;
+        const x = 100 + col * 135;
+        const y = 326 + row * 158;
+        drawTrailerHero(ctx, hero, x, y, 37, localTime, index * 0.085);
+        if (localTime > index * 0.085 + 0.2) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 13px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(hero.name, x, y + 63);
+          ctx.fillStyle = hero.gender === 'nữ' ? '#f9a8d4' : '#7dd3fc';
+          ctx.font = '700 10px "Segoe UI", sans-serif';
+          ctx.fillText(hero.gender === 'nữ' ? 'NỮ' : 'NAM', x, y + 81);
+        }
+      });
+      const glintX = (localTime * 250) % 1480 - 100;
+      ctx.strokeStyle = 'rgba(255, 255, 255, .45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(glintX, 205);
+      ctx.lineTo(glintX - 150, 640);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < 52; i++) {
+      const x = (i * 193 + this.storyElapsed * (8 + i % 4)) % 1280;
+      const y = (i * 79 + Math.sin(this.storyElapsed + i) * 24) % 720;
+      ctx.fillStyle = `rgba(226, 232, 240, ${0.08 + (i % 4) * 0.035})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+
+    const fadeIn = Math.min(1, localTime / 0.42);
+    const fadeOut = Math.min(1, Math.max(0, (scene.duration - localTime) / 0.28));
+    const fade = Math.min(fadeIn, fadeOut);
+    if (fade < 1) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${1 - fade})`;
+      ctx.fillRect(-500, -500, 2280, 1720);
+    }
+    ctx.restore();
   }
 
   showStartMenu() {
+    this.storyPaused = true;
+    storyPausedLabelEl.classList.add('hidden');
+    storyScreen.classList.remove('paused');
     storyScreen.classList.add('hidden');
     characterScreen.classList.add('hidden');
     coopScreen.classList.add('hidden');
@@ -885,15 +1350,14 @@ class BinZombieGame {
     if (startCodeInput) startCodeInput.addEventListener('input', (e) => syncAdminCodeUi(e.target.value));
     if (coopAdminCodeInput) coopAdminCodeInput.addEventListener('input', (e) => syncAdminCodeUi(e.target.value));
 
-    btnStoryContinue.addEventListener('click', () => {
-      if (this.storyPage < 3) {
-        this.storyPage += 1;
-        this.renderStoryPage();
-      } else {
-        this.showStartMenu();
-      }
-    });
+    btnStoryContinue.addEventListener('click', () => this.showStartMenu());
     btnStorySkip.addEventListener('click', () => this.showStartMenu());
+    btnStoryPause.addEventListener('click', () => {
+      this.storyPaused = !this.storyPaused;
+      btnStoryPause.textContent = this.storyPaused ? '▶ TIẾP TỤC' : 'Ⅱ TẠM DỪNG';
+      storyPausedLabelEl.classList.toggle('hidden', !this.storyPaused);
+      storyScreen.classList.toggle('paused', this.storyPaused);
+    });
     btnStart.addEventListener('click', () => this.openCharacterSelect('solo'));
     btnOpenCoop.addEventListener('click', () => this.openCharacterSelect('coop'));
     btnCharacterConfirm.addEventListener('click', () => this.confirmCharacterSelect());
@@ -5480,6 +5944,10 @@ class BinZombieGame {
 
     const viewW = window.innerWidth;
     const viewH = window.innerHeight;
+    if (this.state === 'story') {
+      this.updateStoryTrailer(dt);
+      if (this.state === 'story') this.drawStoryCinematic(ctx, viewW, viewH);
+    }
     if (this.state === 'menu') {
       ctx.fillStyle = '#060a14';
       ctx.fillRect(0, 0, viewW, viewH);
@@ -5504,7 +5972,7 @@ class BinZombieGame {
       glow.addColorStop(1, 'rgba(6, 10, 20, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, viewW, viewH);
-    } else {
+    } else if (this.state !== 'story') {
       this.drawArena(ctx, viewW, viewH);
       this.drawCrosshair(ctx);
       this.drawRadar();

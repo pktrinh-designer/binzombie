@@ -2015,3 +2015,227 @@ kbd {
   border-radius: 10px;
   margin-bottom: 16px;
 }
+
+/* AKLOVIC opens as an animated, auto-playing trailer */
+.story-screen {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.story-vignette,
+.story-letterbox,
+.story-trailer-top,
+.story-caption,
+.story-trailer-controls,
+.story-paused-label {
+  position: absolute;
+  z-index: 1;
+}
+
+.story-vignette {
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 36%, rgba(0, 0, 0, .66) 100%);
+}
+
+.story-letterbox {
+  left: 0;
+  right: 0;
+  height: clamp(26px, 7vh, 72px);
+  pointer-events: none;
+  background: #020306;
+  box-shadow: 0 4px 22px rgba(0, 0, 0, .55);
+}
+
+.story-letterbox-top { top: 0; }
+.story-letterbox-bottom { bottom: 0; }
+
+.story-trailer-top {
+  top: max(32px, env(safe-area-inset-top));
+  left: max(26px, env(safe-area-inset-left));
+  right: max(26px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  color: rgba(226, 232, 240, .74);
+  text-shadow: 0 2px 12px #000;
+}
+
+.trailer-brand {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 1000;
+  letter-spacing: .16em;
+}
+
+.trailer-brand i {
+  margin-left: 7px;
+  color: #7dd3fc;
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: .12em;
+}
+
+.story-screen .story-kicker {
+  margin: 0;
+  color: #bae6fd;
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-align: right;
+}
+
+.story-caption {
+  left: max(7vw, 30px);
+  bottom: clamp(126px, 20vh, 190px);
+  width: min(780px, 82vw);
+  color: #fff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, .95);
+  opacity: 0;
+}
+
+.story-caption.scene-cut {
+  animation: cinematicCaptionIn .7s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+
+.story-screen .story-title {
+  max-width: 800px;
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: clamp(30px, 5.3vw, 68px);
+  font-weight: 1000;
+  line-height: .98;
+  letter-spacing: -.035em;
+}
+
+.story-screen .story-copy {
+  max-width: 660px;
+  min-height: 0;
+  margin: 0;
+  color: rgba(226, 232, 240, .9);
+  font-size: clamp(14px, 1.55vw, 19px);
+  font-weight: 500;
+  line-height: 1.55;
+}
+
+.story-trailer-controls {
+  left: max(7vw, 30px);
+  right: max(7vw, 30px);
+  bottom: max(22px, env(safe-area-inset-bottom));
+}
+
+.story-screen .story-progress {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 14px;
+}
+
+.story-screen .story-progress i {
+  display: block;
+  flex: 1;
+  width: auto;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(226, 232, 240, .24);
+}
+
+.story-screen .story-progress i span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: #7dd3fc;
+  box-shadow: 0 0 10px rgba(125, 211, 252, .85);
+}
+
+.story-screen .story-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 9px;
+}
+
+.story-screen .story-actions button {
+  min-width: 0;
+  width: auto;
+  padding: 10px 15px;
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+
+.story-paused-label {
+  top: 50%;
+  left: 50%;
+  padding: 13px 20px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 8px;
+  background: rgba(2, 6, 14, .78);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: .2em;
+  transform: translate(-50%, -50%);
+}
+
+.story-screen.paused .story-caption {
+  opacity: .55;
+}
+
+@keyframes cinematicCaptionIn {
+  from { opacity: 0; transform: translateY(22px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@media (max-width: 640px) {
+  .story-trailer-top {
+    top: max(34px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .story-screen .story-kicker { text-align: left; }
+
+  .story-caption {
+    left: max(18px, env(safe-area-inset-left));
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 118px));
+    width: calc(100% - 36px);
+  }
+
+  .story-screen .story-title {
+    max-width: 520px;
+    margin-bottom: 8px;
+    font-size: clamp(27px, 8vw, 44px);
+  }
+
+  .story-screen .story-copy {
+    max-width: 500px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .story-trailer-controls {
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .story-screen .story-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .story-screen .story-actions button {
+    flex: 1;
+    padding: 10px 8px;
+    font-size: 9px;
+  }
+}
