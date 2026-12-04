@@ -128,6 +128,74 @@ const tabArsenalSkills = document.getElementById('tab-arsenal-skills');
 const arsenalTitleEl = document.getElementById('arsenal-title');
 const arsenalSubtitleEl = document.getElementById('arsenal-subtitle');
 
+function segmentCircleHitTime(x1, y1, x2, y2, cx, cy, radius) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const fx = x1 - cx;
+  const fy = y1 - cy;
+  const a = dx * dx + dy * dy;
+  const c = fx * fx + fy * fy - radius * radius;
+  if (c <= 0) return 0;
+  if (a <= Number.EPSILON) return null;
+
+  const b = 2 * (fx * dx + fy * dy);
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) return null;
+
+  const t = (-b - Math.sqrt(discriminant)) / (2 * a);
+  return t >= 0 && t <= 1 ? t : null;
+}
+
+function segmentAabbHit(x1, y1, x2, y2, minX, minY, maxX, maxY) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let enter = 0;
+  let exit = 1;
+  let nx = 0;
+  let ny = 0;
+
+  for (const axis of [
+    { start: x1, delta: dx, min: minX, max: maxX, isX: true },
+    { start: y1, delta: dy, min: minY, max: maxY, isX: false },
+  ]) {
+    if (Math.abs(axis.delta) <= Number.EPSILON) {
+      if (axis.start < axis.min || axis.start > axis.max) return null;
+      continue;
+    }
+
+    const t1 = (axis.min - axis.start) / axis.delta;
+    const t2 = (axis.max - axis.start) / axis.delta;
+    const axisEnter = Math.min(t1, t2);
+    const axisExit = Math.max(t1, t2);
+    if (axisEnter > enter) {
+      enter = axisEnter;
+      const normal = axis.delta > 0 ? -1 : 1;
+      if (axis.isX) {
+        nx = normal;
+        ny = 0;
+      } else {
+        nx = 0;
+        ny = normal;
+      }
+    }
+    exit = Math.min(exit, axisExit);
+    if (enter > exit) return null;
+  }
+
+  if (enter < 0 || enter > 1) return null;
+  if (nx === 0 && ny === 0) {
+    const edges = [
+      { distance: Math.abs(x1 - minX), nx: -1, ny: 0 },
+      { distance: Math.abs(maxX - x1), nx: 1, ny: 0 },
+      { distance: Math.abs(y1 - minY), nx: 0, ny: -1 },
+      { distance: Math.abs(maxY - y1), nx: 0, ny: 1 },
+    ].sort((a, b) => a.distance - b.distance);
+    nx = edges[0].nx;
+    ny = edges[0].ny;
+  }
+  return { t: enter, nx, ny };
+}
+
 // Coop Lobby DOM
 const coopNameInput = document.getElementById('coop-name');
 const coopRoomInput = document.getElementById('coop-room');
@@ -3959,38 +4027,59 @@ class BinZombieGame {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
-      let hitWall = b.x < 16 || b.x > maxX || b.y < 16 || b.y > maxY;
-      if (!hitWall && this.zone === 'arena') {
+      const startX = b.prevX;
+      const startY = b.prevY;
+      const fullEndX = b.x;
+      const fullEndY = b.y;
+      const pathX = fullEndX - startX;
+      const pathY = fullEndY - startY;
+      let wallHit = null;
+      const considerWallHit = (hit) => {
+        if (hit && (!wallHit || hit.t < wallHit.t)) wallHit = hit;
+      };
+      const addBoundaryHit = (t, nx, ny) => {
+        if (t >= 0 && t <= 1) considerWallHit({ t, nx, ny });
+      };
+
+      if (startX < 16) addBoundaryHit(0, 1, 0);
+      else if (pathX < 0 && fullEndX < 16) addBoundaryHit((16 - startX) / pathX, 1, 0);
+      if (startX > maxX) addBoundaryHit(0, -1, 0);
+      else if (pathX > 0 && fullEndX > maxX) addBoundaryHit((maxX - startX) / pathX, -1, 0);
+      if (startY < 16) addBoundaryHit(0, 0, 1);
+      else if (pathY < 0 && fullEndY < 16) addBoundaryHit((16 - startY) / pathY, 0, 1);
+      if (startY > maxY) addBoundaryHit(0, 0, -1);
+      else if (pathY > 0 && fullEndY > maxY) addBoundaryHit((maxY - startY) / pathY, 0, -1);
+
+      if (this.zone === 'arena') {
         for (const obs of this.obstacles) {
-          if (Math.hypot(b.x - obs.x, b.y - obs.y) <= obs.r + b.radius) {
-            hitWall = true;
-            break;
-          }
+          const t = segmentCircleHitTime(startX, startY, fullEndX, fullEndY, obs.x, obs.y, obs.r + b.radius);
+          if (t === null) continue;
+          const hitX = startX + pathX * t;
+          const hitY = startY + pathY * t;
+          const normalLength = Math.hypot(hitX - obs.x, hitY - obs.y) || Math.hypot(pathX, pathY) || 1;
+          considerWallHit({
+            t,
+            nx: (hitX - obs.x) / normalLength || -pathX / (Math.hypot(pathX, pathY) || 1),
+            ny: (hitY - obs.y) / normalLength || -pathY / (Math.hypot(pathX, pathY) || 1),
+            circleX: obs.x,
+            circleY: obs.y,
+            circleRadius: obs.r + b.radius,
+          });
         }
-        if (!hitWall) {
-          for (const w of this.sectorWalls) {
-            if (b.x >= w.x1 - b.radius && b.x <= w.x2 + b.radius && b.y >= w.y1 - b.radius && b.y <= w.y2 + b.radius) {
-              hitWall = true;
-              break;
-            }
-          }
+        for (const wall of this.sectorWalls) {
+          considerWallHit(segmentAabbHit(
+            startX, startY, fullEndX, fullEndY,
+            wall.x1 - b.radius, wall.y1 - b.radius,
+            wall.x2 + b.radius, wall.y2 + b.radius,
+          ));
         }
       }
-      if (hitWall) {
-        this.emitFx('burst', [b.x, b.y, b.color, 5, 160, 2.5, 0.22]);
-        if (b.ricochetLeft > 0) {
-          b.ricochetLeft -= 1;
-          if (b.x < 16 || b.x > maxX) b.vx *= -1;
-          else if (b.y < 16 || b.y > maxY) b.vy *= -1;
-          else {
-            b.vx *= -1;
-            b.vy *= -1;
-          }
-        } else {
-          this.bullets.splice(i, 1);
-        }
-        continue;
-      }
+
+      const hitWall = Boolean(wallHit);
+      const collisionEndX = hitWall ? startX + pathX * wallHit.t : fullEndX;
+      const collisionEndY = hitWall ? startY + pathY * wallHit.t : fullEndY;
+      b.x = collisionEndX;
+      b.y = collisionEndY;
 
       let consumed = false;
       for (let bi = this.barrels.length - 1; bi >= 0; bi--) {
@@ -4013,14 +4102,24 @@ class BinZombieGame {
       }
 
       const owner = b.ownerId ? this.players.get(b.ownerId) : null;
-      for (const z of this.zombies) {
+      let zombieRedirected = false;
+      const bulletDx = b.x - b.prevX;
+      const bulletDy = b.y - b.prevY;
+      const zombieHits = this.zombies
+        .map((z) => ({ z, t: segmentCircleHitTime(b.prevX, b.prevY, b.x, b.y, z.x, z.y, z.radius + b.radius) }))
+        .filter(({ z, t }) => z.hp > 0 && !b.hitIds.has(z.uid) && t !== null)
+        .sort((a, bHit) => a.t - bHit.t);
+
+      for (const { z, t: hitT } of zombieHits) {
         if (z.hp <= 0 || b.hitIds.has(z.uid)) continue;
-        if (Math.hypot(b.x - z.x, b.y - z.y) <= z.radius + b.radius) {
+        const hitX = b.prevX + bulletDx * hitT;
+        const hitY = b.prevY + bulletDy * hitT;
+        if (hitT !== null) {
           b.hitIds.add(z.uid);
           const critChance = owner ? owner.critChance : 0.05;
           const isCrit = Math.random() < critChance;
           this.damageZombie(z, b.damage, isCrit, b.knockback, b.prevX, b.prevY, owner);
-          this.emitFx('dirSparks', [b.x, b.y, Math.atan2(b.vy, b.vx), 0.9, z.color, 5, 220]);
+          this.emitFx('dirSparks', [hitX, hitY, Math.atan2(b.vy, b.vx), 0.9, z.color, 5, 220]);
 
           if ((owner && owner.passives.cryo > 0) || b.effect === 'cryo') {
             z.slowTimer = Math.max(z.slowTimer, 2.2 + (owner ? owner.passives.cryo * 0.5 : 0));
@@ -4039,10 +4138,10 @@ class BinZombieGame {
           }
 
           if (b.splashRadius > 0) {
-            this.emitFx('ring', [b.x, b.y, b.splashRadius, b.color, 3, 0.22]);
+            this.emitFx('ring', [hitX, hitY, b.splashRadius, b.color, 3, 0.22]);
             for (const other of this.zombies) {
-              if (other !== z && other.hp > 0 && Math.hypot(other.x - b.x, other.y - b.y) <= b.splashRadius + other.radius) {
-                this.damageZombie(other, b.damage * 0.55, false, 40, b.x, b.y, owner);
+              if (other !== z && other.hp > 0 && Math.hypot(other.x - hitX, other.y - hitY) <= b.splashRadius + other.radius) {
+                this.damageZombie(other, b.damage * 0.55, false, 40, hitX, hitY, owner);
               }
             }
           }
@@ -4078,7 +4177,7 @@ class BinZombieGame {
             let bestD = 260;
             for (const cand of this.zombies) {
               if (cand.hp > 0 && !b.hitIds.has(cand.uid)) {
-                const d = Math.hypot(cand.x - b.x, cand.y - b.y);
+                const d = Math.hypot(cand.x - hitX, cand.y - hitY);
                 if (d < bestD) {
                   bestD = d;
                   target = cand;
@@ -4086,10 +4185,14 @@ class BinZombieGame {
               }
             }
             if (target) {
+              b.x = hitX;
+              b.y = hitY;
               const spd = Math.hypot(b.vx, b.vy);
-              const ang = Math.atan2(target.y - b.y, target.x - b.x);
+              const ang = Math.atan2(target.y - hitY, target.x - hitX);
               b.vx = Math.cos(ang) * spd;
               b.vy = Math.sin(ang) * spd;
+              zombieRedirected = true;
+              break;
             } else {
               consumed = true;
               break;
@@ -4098,6 +4201,29 @@ class BinZombieGame {
             consumed = true;
             break;
           }
+        }
+      }
+      if (hitWall && !consumed && !zombieRedirected) {
+        this.emitFx('burst', [collisionEndX, collisionEndY, b.color, 5, 160, 2.5, 0.22]);
+        if (b.ricochetLeft > 0) {
+          b.ricochetLeft -= 1;
+          let nx = wallHit.nx;
+          let ny = wallHit.ny;
+          const normalLength = Math.hypot(nx, ny) || 1;
+          nx /= normalLength;
+          ny /= normalLength;
+          const dot = b.vx * nx + b.vy * ny;
+          b.vx -= 2 * dot * nx;
+          b.vy -= 2 * dot * ny;
+          if (wallHit.circleX !== undefined) {
+            b.x = wallHit.circleX + nx * (wallHit.circleRadius + 0.5);
+            b.y = wallHit.circleY + ny * (wallHit.circleRadius + 0.5);
+          } else {
+            b.x = collisionEndX + nx * 0.5;
+            b.y = collisionEndY + ny * 0.5;
+          }
+        } else {
+          consumed = true;
         }
       }
       if (consumed) this.bullets.splice(i, 1);
